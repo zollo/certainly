@@ -50,10 +50,12 @@ class InvalidScanRequest(ValueError):
     """
 
 
-class SharingDisabledError(RuntimeError):
+class SharingDisabledError(ValueError):
     """A scan asked to be shared while public sharing is turned off.
 
-    Surfaced as HTTP 403 by the API layer.
+    A permanent, caller-fault condition (not a transient runtime failure), so
+    it derives from ``ValueError`` rather than ``RuntimeError``. Surfaced as
+    HTTP 403 by the API layer.
     """
 
 
