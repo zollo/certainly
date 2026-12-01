@@ -220,6 +220,23 @@ can open until it expires.
 | `GET /api/config` | UI-relevant limits and flags (`max_targets_per_request`, `cache_ttl_seconds`, `default_port`, `enable_sharing`, `share_ttl_seconds`). |
 | `GET /api/health` | Liveness probe. |
 
+### MCP server
+
+The same operations are available over the [Model Context Protocol](https://modelcontextprotocol.io),
+so an MCP client (an LLM agent, an IDE, …) can drive scans directly. The MCP
+tools (`health`, `version`, `get_config`, `scan`, `get_job`, `get_job_status`,
+`get_share`) wrap the same underlying logic as the REST API. Run it from the
+same image/package:
+
+```bash
+python -m certainly.mcp_server                       # stdio (default)
+CERTAINLY_MCP_TRANSPORT=streamable-http \
+  python -m certainly.mcp_server                     # HTTP, on :8900/mcp
+```
+
+`scan` returns a job id; poll `get_job_status` until `finished`, then read
+`get_job`. Set `CERTAINLY_PUBLIC_BASE_URL` so the returned links are absolute.
+
 ## Scoring
 
 Each host gets a **0–100** score composed of four weighted components,
@@ -289,6 +306,7 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
 - **`certainly/jobs.py`** — job lifecycle, queueing, and caching.
 - **`certainly/main.py`** — FastAPI app (API + static UI).
 - **`certainly/worker.py`** — RQ worker entrypoint.
+- **`certainly/mcp_server.py`** — MCP server; tools mirror the REST API.
 
 ## Development
 

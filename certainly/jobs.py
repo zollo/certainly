@@ -21,7 +21,7 @@ from typing import Optional
 
 from .cache import ResultCache
 from .config import Settings, get_settings
-from .models import JobResult, JobStatus
+from .models import JobResult, JobStatus, SubmitResponse
 from .scanner import analyze_targets, parse_target
 
 _JOB_PREFIX = "certainly:job:"
@@ -40,6 +40,20 @@ class QueueUnavailableError(RuntimeError):
     the scan inline: doing heavy synchronous work inside the API process would
     risk request timeouts and tie up web workers. Set
     ``CERTAINLY_USE_INLINE_WORKER=true`` to run scans in-process on purpose.
+    """
+
+
+class InvalidScanRequest(ValueError):
+    """A scan request failed validation (empty or too many targets).
+
+    Surfaced as HTTP 422 by the API layer.
+    """
+
+
+class SharingDisabledError(RuntimeError):
+    """A scan asked to be shared while public sharing is turned off.
+
+    Surfaced as HTTP 403 by the API layer.
     """
 
 
@@ -219,6 +233,79 @@ def submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
         job_timeout=settings.job_timeout_seconds,
     )
     return job
+
+
+def normalize_targets(targets: list[str]) -> list[str]:
+    """Trim whitespace and drop empty entries from a list of raw targets."""
+    return [t.strip() for t in targets if t and t.strip()]
+
+
+def submit_scan_request(
+    targets: list[str],
+    *,
+    bypass_cache: bool = False,
+    share: bool = False,
+    settings: Optional[Settings] = None,
+) -> JobResult:
+    """Validate a scan request and enqueue it.
+
+    This is the single entry point shared by every front end (the HTTP API and
+    the MCP server) so they apply identical validation and queueing behaviour.
+    Raises :class:`InvalidScanRequest`, :class:`SharingDisabledError`, or
+    :class:`QueueUnavailableError`; the caller maps these to its own error
+    surface (HTTP status codes, MCP tool errors, ...).
+    """
+    settings = settings or get_settings()
+    cleaned = normalize_targets(targets)
+    if not cleaned:
+        raise InvalidScanRequest("No valid targets provided.")
+
+    limit = settings.max_targets_per_request
+    if len(cleaned) > limit:
+        raise InvalidScanRequest(
+            f"Too many targets: {len(cleaned)} provided, maximum is {limit}."
+        )
+
+    if share and not settings.enable_sharing:
+        raise SharingDisabledError("Public sharing is disabled on this server.")
+
+    return submit_scan(
+        cleaned, bypass_cache=bypass_cache, share=share, settings=settings
+    )
+
+
+def build_submit_response(job: JobResult, base_url: str = "") -> SubmitResponse:
+    """Build the public submit response for ``job``.
+
+    ``base_url`` is the absolute origin (e.g. ``https://certainly.zollo.net``)
+    the status/result/share links should be rooted at. When empty, root-relative
+    paths are produced, which suits callers without a request context.
+    """
+    base = base_url.rstrip("/")
+    share_url = f"{base}/s/{job.share_id}" if job.share_id else None
+    return SubmitResponse(
+        job_id=job.job_id,
+        status=job.status,
+        targets=job.targets,
+        status_url=f"{base}/api/jobs/{job.job_id}/status",
+        result_url=f"{base}/api/jobs/{job.job_id}",
+        share_id=job.share_id,
+        share_url=share_url,
+    )
+
+
+def job_status_view(job: JobResult) -> dict:
+    """Return the lightweight polling view of a job (shared by API and MCP)."""
+    total = len(job.targets)
+    completed = len(job.results) if job.status == JobStatus.FINISHED else 0
+    return {
+        "job_id": job.job_id,
+        "status": job.status,
+        "total": total,
+        "completed": completed,
+        "submitted_at": job.submitted_at,
+        "finished_at": job.finished_at,
+    }
 
 
 def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:

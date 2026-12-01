@@ -5,3 +5,4 @@ pydantic-settings==2.7.1
 cryptography==44.0.0
 redis==5.2.1
 rq==2.1.0
+mcp==1.30.0
