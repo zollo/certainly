@@ -190,18 +190,3 @@ class Settings(BaseSettings):
 def get_settings() -> Settings:
     """Return a cached :class:`Settings` instance."""
     return Settings()
-
-
-def public_config(settings: Settings) -> dict:
-    """Non-sensitive configuration the UI (and MCP clients) may read.
-
-    Shared by ``GET /api/config`` and the MCP ``get_config`` tool so the two
-    front ends never drift.
-    """
-    return {
-        "max_targets_per_request": settings.max_targets_per_request,
-        "cache_ttl_seconds": settings.cache_ttl_seconds,
-        "default_port": settings.default_port,
-        "enable_sharing": settings.enable_sharing,
-        "share_ttl_seconds": settings.share_ttl_seconds,
-    }

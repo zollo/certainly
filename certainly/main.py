@@ -11,18 +11,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
-from .config import get_settings, public_config
+from .config import get_settings
 from .jobs import (
     InvalidScanRequest,
     QueueUnavailableError,
     SharingDisabledError,
-    build_submit_response,
     get_job,
     get_share,
-    job_status_view,
     submit_scan_request,
 )
 from .models import ScanRequest, SubmitResponse
+from .presenters import build_submit_response, job_status_view, public_config
 from .version import format_build_line, get_build_info
 
 STATIC_DIR = Path(__file__).parent / "web" / "static"

@@ -21,7 +21,7 @@ from typing import Optional
 
 from .cache import ResultCache
 from .config import Settings, get_settings
-from .models import JobResult, JobStatus, SubmitResponse
+from .models import JobResult, JobStatus
 from .scanner import analyze_targets, parse_target
 
 _JOB_PREFIX = "certainly:job:"
@@ -186,9 +186,12 @@ def _share_store_for(settings: Settings) -> ShareStore:
 # --------------------------------------------------------------------------- #
 # Public API used by the web layer
 # --------------------------------------------------------------------------- #
-def submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
-                settings: Optional[Settings] = None) -> JobResult:
-    """Create a job for ``targets`` and enqueue (or run) it.
+def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
+                 settings: Optional[Settings] = None) -> JobResult:
+    """Mint a job for ``targets`` and enqueue (or run) it.
+
+    Internal primitive behind :func:`submit_scan_request`, which is the public,
+    validated entry point. Callers should go through ``submit_scan_request``.
 
     Returns the initial :class:`JobResult` (status ``queued``). The heavy work
     happens later on a worker unless inline mode is enabled. When ``share`` is
@@ -266,43 +269,9 @@ def submit_scan_request(
     if share and not settings.enable_sharing:
         raise SharingDisabledError("Public sharing is disabled on this server.")
 
-    return submit_scan(
+    return _submit_scan(
         cleaned, bypass_cache=bypass_cache, share=share, settings=settings
     )
-
-
-def build_submit_response(job: JobResult, base_url: str = "") -> SubmitResponse:
-    """Build the public submit response for ``job``.
-
-    ``base_url`` is the absolute origin (e.g. ``https://certainly.zollo.net``)
-    the status/result/share links should be rooted at. When empty, root-relative
-    paths are produced, which suits callers without a request context.
-    """
-    base = base_url.rstrip("/")
-    share_url = f"{base}/s/{job.share_id}" if job.share_id else None
-    return SubmitResponse(
-        job_id=job.job_id,
-        status=job.status,
-        targets=job.targets,
-        status_url=f"{base}/api/jobs/{job.job_id}/status",
-        result_url=f"{base}/api/jobs/{job.job_id}",
-        share_id=job.share_id,
-        share_url=share_url,
-    )
-
-
-def job_status_view(job: JobResult) -> dict:
-    """Return the lightweight polling view of a job (shared by API and MCP)."""
-    total = len(job.targets)
-    completed = len(job.results) if job.status == JobStatus.FINISHED else 0
-    return {
-        "job_id": job.job_id,
-        "status": job.status,
-        "total": total,
-        "completed": completed,
-        "submitted_at": job.submitted_at,
-        "finished_at": job.finished_at,
-    }
 
 
 def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:

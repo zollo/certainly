@@ -23,24 +23,22 @@ runs the API, a worker, or this server depending on the command.
 """
 from __future__ import annotations
 
-import argparse
 import sys
 from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
 from pydantic_core import to_jsonable_python
 
-from .config import Settings, get_settings, public_config
+from .config import Settings, get_settings
 from .jobs import (
     InvalidScanRequest,
     QueueUnavailableError,
     SharingDisabledError,
-    build_submit_response,
-    job_status_view,
+    get_job as _get_job,
+    get_share as _get_share,
     submit_scan_request,
 )
-from .jobs import get_job as _get_job
-from .jobs import get_share as _get_share
+from .presenters import build_submit_response, job_status_view, public_config
 from .version import get_build_info
 
 INSTRUCTIONS = (
@@ -99,6 +97,12 @@ def build_server(settings: Optional[Settings] = None) -> FastMCP:
         Returns the job record (job_id, status, status_url, result_url, and the
         share id/url when requested). The scan runs asynchronously: poll
         get_job_status until it reports "finished", then call get_job.
+
+        Errors: a bad request (no valid targets, too many, or sharing disabled)
+        is a permanent failure. If the job queue is temporarily unreachable the
+        error message is prefixed "Temporarily unavailable, retry later:" — the
+        signal that the same call may succeed on retry (the HTTP API returns 503
+        rather than 4xx for this case).
         """
         try:
             job = submit_scan_request(
@@ -151,28 +155,25 @@ def build_server(settings: Optional[Settings] = None) -> FastMCP:
     return mcp
 
 
-def main(argv: Optional[list[str]] = None) -> int:
-    """Entry point for ``python -m certainly.mcp_server`` / ``certainly-mcp``."""
+def main() -> int:
+    """Entry point for ``python -m certainly.mcp_server`` / ``certainly-mcp``.
+
+    The transport is chosen entirely by configuration (``CERTAINLY_MCP_TRANSPORT``,
+    validated at load), matching the no-flags worker entry point.
+    """
     settings = get_settings()
-    parser = argparse.ArgumentParser(description="Certainly MCP server.")
-    parser.add_argument(
-        "--transport",
-        choices=["stdio", "streamable-http"],
-        default=settings.mcp_transport,
-        help="Transport to serve (default from CERTAINLY_MCP_TRANSPORT).",
-    )
-    args = parser.parse_args(argv)
+    transport = settings.mcp_transport
 
     mcp = build_server(settings)
-    if args.transport == "stdio":
+    if transport == "stdio":
         print("[certainly] MCP server on stdio", file=sys.stderr)
     else:
         print(
-            f"[certainly] MCP server ({args.transport}) on "
+            f"[certainly] MCP server ({transport}) on "
             f"{settings.mcp_host}:{settings.mcp_port}{settings.mcp_path}",
             file=sys.stderr,
         )
-    mcp.run(transport=args.transport)
+    mcp.run(transport=transport)
     return 0
 
 

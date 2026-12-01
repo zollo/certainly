@@ -43,14 +43,18 @@ def server():
 
 
 def call(server, name, arguments=None):
-    """Invoke an MCP tool and return its decoded JSON payload."""
+    """Invoke an MCP tool and return its decoded JSON payload.
+
+    FastMCP's call_tool returns a sequence of content blocks; some SDK versions
+    wrap it as a ``(content, structured)`` tuple. The tool bodies here return a
+    dict, which serializes to a single JSON ``TextContent`` block, so we assert
+    that shape before indexing rather than failing obscurely if it changes.
+    """
     content = asyncio.run(server.call_tool(name, arguments or {}))
-    # call_tool returns a sequence of content blocks; the tool bodies return a
-    # dict, which FastMCP serializes to a single JSON TextContent block.
     if isinstance(content, tuple):  # some versions return (content, structured)
         content = content[0]
-    text = content[0].text
-    return json.loads(text)
+    assert content and hasattr(content[0], "text"), f"unexpected result: {content!r}"
+    return json.loads(content[0].text)
 
 
 def call_error(server, name, arguments=None):
