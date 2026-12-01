@@ -28,6 +28,7 @@ import sys
 from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
+from pydantic_core import to_jsonable_python
 
 from .config import Settings, get_settings, public_config
 from .jobs import (
@@ -133,13 +134,9 @@ def build_server(settings: Optional[Settings] = None) -> FastMCP:
         job = _get_job(job_id, settings=settings)
         if job is None:
             raise ValueError("Job not found.")
-        view = job_status_view(job)
-        # job_status_view returns a datetime for the timestamps; serialize them.
-        for key in ("submitted_at", "finished_at"):
-            value = view.get(key)
-            if value is not None and hasattr(value, "isoformat"):
-                view[key] = value.isoformat()
-        return view
+        # job_status_view holds datetimes and a status enum; serialize the whole
+        # view generically so any field added to it stays correctly encoded.
+        return to_jsonable_python(job_status_view(job))
 
     @mcp.tool()
     def get_share(share_id: str) -> dict:
@@ -160,7 +157,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Certainly MCP server.")
     parser.add_argument(
         "--transport",
-        choices=["stdio", "streamable-http", "sse"],
+        choices=["stdio", "streamable-http"],
         default=settings.mcp_transport,
         help="Transport to serve (default from CERTAINLY_MCP_TRANSPORT).",
     )

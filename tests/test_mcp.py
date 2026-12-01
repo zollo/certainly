@@ -111,6 +111,29 @@ def test_scan_status_view(server):
     assert status["completed"] == 1
 
 
+def test_status_view_of_in_flight_job(server):
+    # The inline worker finishes synchronously, so store a still-queued job
+    # directly to exercise the completed=0 / finished_at=None path.
+    from datetime import datetime, timezone
+
+    from certainly.models import JobResult, JobStatus
+
+    get_settings.cache_clear()
+    job = JobResult(
+        job_id="inflight123",
+        status=JobStatus.RUNNING,
+        submitted_at=datetime.now(timezone.utc),
+        targets=["example.com", "test.com"],
+    )
+    jobs._store_for(get_settings()).save(job)
+
+    status = call(server, "get_job_status", {"job_id": "inflight123"})
+    assert status["status"] == "running"
+    assert status["total"] == 2
+    assert status["completed"] == 0
+    assert status["finished_at"] is None
+
+
 def test_scan_rejects_too_many_targets(server):
     err = call_error(server, "scan", {"targets": ["a.com", "b.com", "c.com", "d.com"]})
     assert "Too many targets" in str(err)

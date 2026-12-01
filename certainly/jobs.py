@@ -237,11 +237,6 @@ def submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
     return job
 
 
-def normalize_targets(targets: list[str]) -> list[str]:
-    """Trim whitespace and drop empty entries from a list of raw targets."""
-    return [t.strip() for t in targets if t and t.strip()]
-
-
 def submit_scan_request(
     targets: list[str],
     *,
@@ -258,7 +253,7 @@ def submit_scan_request(
     surface (HTTP status codes, MCP tool errors, ...).
     """
     settings = settings or get_settings()
-    cleaned = normalize_targets(targets)
+    cleaned = [t.strip() for t in targets if t and t.strip()]
     if not cleaned:
         raise InvalidScanRequest("No valid targets provided.")
 

@@ -7,7 +7,7 @@ a single container reads its whole configuration from the environment.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -54,11 +54,12 @@ class Settings(BaseSettings):
     )
 
     # --- MCP server --------------------------------------------------------
-    mcp_transport: str = Field(
+    mcp_transport: Literal["stdio", "streamable-http"] = Field(
         default="stdio",
         description=(
             "Transport for 'python -m certainly.mcp_server': 'stdio' (default, for "
-            "local clients), 'streamable-http', or 'sse'."
+            "local clients) or 'streamable-http' (for an HTTP endpoint). Validated "
+            "at config load, so a bad value fails fast rather than inside the SDK."
         ),
     )
     mcp_host: str = Field(
