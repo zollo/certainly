@@ -1,11 +1,9 @@
-"""Tests for the MCP server.
+"""Tests for the MCP server at /mcp.
 
-The MCP tools are thin wrappers over the same functions the HTTP API uses, so
-these exercise the tools end-to-end (via ``FastMCP.call_tool``) with the real
-network scanner stubbed out — mirroring ``test_api.py`` so both front ends are
-covered the same way.
+The tools are generated from the OpenAPI schema and run the real REST routes
+in-process, so these drive the endpoint over HTTP (JSON-RPC) with the network
+scanner stubbed out, mirroring ``test_api.py``.
 """
-import asyncio
 import json
 import os
 
@@ -13,10 +11,14 @@ os.environ.setdefault("CERTAINLY_USE_INLINE_WORKER", "true")
 os.environ.setdefault("CERTAINLY_MAX_TARGETS_PER_REQUEST", "3")
 
 import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 from certainly import jobs  # noqa: E402
 from certainly.config import get_settings  # noqa: E402
 from certainly.models import HostResult  # noqa: E402
+
+MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+TOOLS = {"version", "get_config", "scan", "get_job", "get_job_status", "get_share"}
 
 
 @pytest.fixture(autouse=True)
@@ -38,47 +40,53 @@ def _stub_scanner(monkeypatch):
 @pytest.fixture
 def server():
     get_settings.cache_clear()
-    from certainly.mcp_server import build_server
-    return build_server()
+    from certainly.main import app
+    with TestClient(app) as client:
+        yield client
 
 
-def call(server, name, arguments=None):
-    """Invoke an MCP tool and return its decoded JSON payload.
-
-    FastMCP's call_tool returns a sequence of content blocks; some SDK versions
-    wrap it as a ``(content, structured)`` tuple. The tool bodies here return a
-    dict, which serializes to a single JSON ``TextContent`` block, so we assert
-    that shape before indexing rather than failing obscurely if it changes.
-    """
-    content = asyncio.run(server.call_tool(name, arguments or {}))
-    if isinstance(content, tuple):  # some versions return (content, structured)
-        content = content[0]
-    assert content and hasattr(content[0], "text"), f"unexpected result: {content!r}"
-    return json.loads(content[0].text)
+def rpc(client, method, params=None, headers=None):
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    resp = client.post("/mcp", headers={**MCP_HEADERS, **(headers or {})}, content=json.dumps(body))
+    assert resp.status_code == 200, resp.text
+    return resp.json()["result"]
 
 
-def call_error(server, name, arguments=None):
-    """Invoke a tool expected to fail; return the raised exception."""
-    with pytest.raises(Exception) as excinfo:  # noqa: PT011 - FastMCP wraps errors
-        asyncio.run(server.call_tool(name, arguments or {}))
-    return excinfo.value
+def call(client, name, arguments=None):
+    """Invoke a tool and return its JSON payload."""
+    result = rpc(client, "tools/call", {"name": name, "arguments": arguments or {}})
+    assert not result.get("isError"), result
+    return json.loads(result["content"][0]["text"])
 
 
-def test_tools_mirror_the_api(server):
-    names = {t.name for t in asyncio.run(server.list_tools())}
-    assert names == {
-        "health",
-        "version",
-        "get_config",
-        "scan",
-        "get_job",
-        "get_job_status",
-        "get_share",
+def call_error(client, name, arguments=None):
+    """Invoke a tool expected to fail; return its error text."""
+    result = rpc(client, "tools/call", {"name": name, "arguments": arguments or {}})
+    assert result.get("isError"), result
+    return result["content"][0]["text"]
+
+
+def test_tools_are_the_api_operations(server):
+    from certainly.main import mcp
+    from certainly.mcp_server import EXCLUDED
+
+    listed = {t["name"] for t in rpc(server, "tools/list")["tools"]}
+    assert listed == TOOLS
+    # Every exclusion names a real operation (a stale entry would hide nothing).
+    operation_ids = {
+        op["operationId"] for item in server.app.openapi()["paths"].values() for op in item.values()
     }
+    assert set(EXCLUDED) <= operation_ids
+    assert {t.name for t in mcp.tools()} | set(EXCLUDED) == operation_ids
 
 
-def test_health(server):
-    assert call(server, "health") == {"status": "ok", "service": "certainly"}
+def test_public_no_key_needed(server):
+    init = rpc(server, "initialize", {
+        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"},
+    })
+    assert init["serverInfo"]["name"] == "certainly"
+    # A bearer sent anyway is ignored.
+    assert rpc(server, "tools/list", headers={"Authorization": "Bearer junk"})["tools"]
 
 
 def test_version(server):
@@ -122,7 +130,6 @@ def test_status_view_of_in_flight_job(server):
 
     from certainly.models import JobResult, JobStatus
 
-    get_settings.cache_clear()
     job = JobResult(
         job_id="inflight123",
         status=JobStatus.RUNNING,
@@ -140,17 +147,16 @@ def test_status_view_of_in_flight_job(server):
 
 def test_scan_rejects_too_many_targets(server):
     err = call_error(server, "scan", {"targets": ["a.com", "b.com", "c.com", "d.com"]})
-    assert "Too many targets" in str(err)
+    assert "Too many targets" in err
 
 
 def test_scan_rejects_empty(server):
     err = call_error(server, "scan", {"targets": ["  "]})
-    assert "No valid targets" in str(err)
+    assert "No valid targets" in err
 
 
 def test_get_unknown_job_errors(server):
-    err = call_error(server, "get_job", {"job_id": "does-not-exist"})
-    assert "Job not found" in str(err)
+    assert "Job not found" in call_error(server, "get_job", {"job_id": "does-not-exist"})
 
 
 def test_scan_with_share_creates_public_share(server):
@@ -165,44 +171,50 @@ def test_scan_with_share_creates_public_share(server):
 
 
 def test_unknown_share_errors(server):
-    err = call_error(server, "get_share", {"share_id": "nonexistent-token"})
-    assert "not found" in str(err).lower()
+    assert "not found" in call_error(server, "get_share", {"share_id": "nonexistent-token"}).lower()
 
 
-def test_queue_unavailable_is_flagged_retryable(server, monkeypatch):
-    # A transient infra failure must stay distinguishable from a bad request,
-    # mirroring the API's 503-vs-4xx split.
-    from certainly import mcp_server
+def test_queue_unavailable_is_a_503(server, monkeypatch):
+    # A transient infra failure stays distinguishable from a bad request (503 vs 4xx).
+    from certainly import main
     from certainly.jobs import QueueUnavailableError
 
     def boom(*args, **kwargs):
         raise QueueUnavailableError("Job queue is unavailable (cannot reach Redis).")
 
-    monkeypatch.setattr(mcp_server, "submit_scan_request", boom)
-    err = call_error(server, "scan", {"targets": ["example.com"]})
-    assert "retry" in str(err).lower()
+    monkeypatch.setattr(main, "submit_scan_request", boom)
+    assert call_error(server, "scan", {"targets": ["example.com"]}).startswith("503")
 
 
-def test_scan_share_rejected_when_sharing_disabled(monkeypatch):
-    monkeypatch.setenv("CERTAINLY_ENABLE_SHARING", "false")
-    get_settings.cache_clear()
-    from certainly.mcp_server import build_server
-    srv = build_server()
-    try:
-        err = call_error(srv, "scan", {"targets": ["example.com"], "share": True})
-        assert "sharing is disabled" in str(err).lower()
-    finally:
-        get_settings.cache_clear()
+def test_scan_share_rejected_when_sharing_disabled(server, monkeypatch):
+    from certainly import main
+
+    monkeypatch.setattr(main.settings, "enable_sharing", False)
+    err = call_error(server, "scan", {"targets": ["example.com"], "share": True})
+    assert "sharing is disabled" in err.lower()
 
 
-def test_public_base_url_builds_absolute_links(monkeypatch):
-    monkeypatch.setenv("CERTAINLY_PUBLIC_BASE_URL", "https://certainly.example")
-    get_settings.cache_clear()
-    from certainly.mcp_server import build_server
-    srv = build_server()
-    try:
-        body = call(srv, "scan", {"targets": ["example.com"]})
-        assert body["result_url"].startswith("https://certainly.example/api/jobs/")
-        assert body["status_url"].startswith("https://certainly.example/api/jobs/")
-    finally:
-        get_settings.cache_clear()
+def test_public_base_url_builds_absolute_links(server, monkeypatch):
+    from certainly import main
+
+    monkeypatch.setattr(main.settings, "public_base_url", "https://certainly.example")
+    body = call(server, "scan", {"targets": ["example.com"]})
+    assert body["result_url"].startswith("https://certainly.example/api/jobs/")
+    assert body["status_url"].startswith("https://certainly.example/api/jobs/")
+
+
+def test_published_docs_are_current(tmp_path):
+    """docs/openapi.json and docs/mcp-tools.json match the code (`make openapi`)."""
+    from pathlib import Path
+
+    from zollo_platform.openapi_export import export
+
+    from certainly.main import app, mcp
+
+    docs = Path(__file__).resolve().parent.parent / "docs"
+    export(app, tmp_path / "openapi.json", mcp=mcp, mcp_tools=tmp_path / "mcp-tools.json")
+    for name in ("openapi.json", "mcp-tools.json"):
+        assert (docs / name).read_text() == (tmp_path / name).read_text(), (
+            f"docs/{name} is stale: run `python -m certainly.openapi_export docs/openapi.json "
+            "--mcp-tools docs/mcp-tools.json`"
+        )

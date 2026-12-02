@@ -11,25 +11,28 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Certainly contributors" }]
 dependencies = [
-    "fastapi>=0.115,<1",
-    "uvicorn[standard]>=0.34,<1",
+    "fastapi>=0.143,<1",
+    "uvicorn[standard]>=0.54,<1",
     "pydantic>=2.11,<3",
-    "pydantic-settings>=2.7,<3",
+    "pydantic-settings>=2.16,<3",
     "cryptography>=44,<45",
     "redis>=5.2,<6",
     "rq>=2.1,<3",
-    "mcp>=1.16,<2",
+    # MCP server (streamable HTTP) at /mcp, generated from the OpenAPI schema.
+    "mcp>=2.3,<3",
+    "httpx2>=2.16,<3",
+    "prometheus-client>=0.26,<1",
+    # Shared Zollo Platform building blocks (observability, OpenAPI export, MCP).
+    "zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.4/zollo_platform-0.1.4-py3-none-any.whl",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
-    "httpx>=0.28",
 ]
 
 [project.scripts]
 certainly-worker = "certainly.worker:main"
-certainly-mcp = "certainly.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["certainly*"]

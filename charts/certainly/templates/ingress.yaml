@@ -1,10 +1,6 @@
 {{- if .Values.ingress.enabled }}
 {{- $fullName := include "certainly.fullname" . }}
 {{- $svcPort := .Values.service.port }}
-{{- $mcpSvc := printf "%s-mcp" $fullName }}
-{{- $mcpPort := .Values.mcp.service.port }}
-{{- $mcpPath := .Values.mcp.path }}
-{{- $mcpEnabled := .Values.mcp.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -29,16 +25,6 @@ spec:
     - host: {{ .host | quote }}
       http:
         paths:
-          {{- /* Route the MCP endpoint to the MCP service (more specific than "/"). */}}
-          {{- if $mcpEnabled }}
-          - path: {{ $mcpPath }}
-            pathType: Prefix
-            backend:
-              service:
-                name: {{ $mcpSvc }}
-                port:
-                  number: {{ $mcpPort }}
-          {{- end }}
           {{- range .paths }}
           - path: {{ .path }}
             pathType: {{ .pathType }}
