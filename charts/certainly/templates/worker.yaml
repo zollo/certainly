@@ -1,0 +1,17 @@
+{{- if .Values.worker.enabled }}
+{{- /* Celery workers (python -m certainly.worker); scale with replicaCount, the HPA or
+worker.concurrency. No beat: nothing is scheduled. */ -}}
+{{ include "zollo-app.worker" (dict
+      "root" $
+      "component" "worker"
+      "values" .Values.worker
+      "image" (include "certainly.image" .)
+      "command" (list "python" "-m" "certainly.worker")
+      "replicas" .Values.worker.replicaCount
+      "autoscaled" .Values.worker.autoscaling.enabled
+      "envFrom" (include "certainly.envFrom" .)
+      "annotations" (include "certainly.configChecksum" .)
+      "serviceAccountName" (include "certainly.serviceAccountName" .)) }}
+---
+{{ include "zollo-app.pdb" (dict "root" . "component" "worker") }}
+{{- end }}

@@ -2,7 +2,7 @@ Certainly has been deployed. 🎉
 
 Release:   {{ .Release.Name }}
 Namespace: {{ .Release.Namespace }}
-Image:     {{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+Image:     {{ include "certainly.image" . }}
 
 {{- if .Values.worker.enabled }}
 Components: API, background worker{{ if .Values.redis.enabled }}, bundled Redis{{ end }}
@@ -13,24 +13,20 @@ Components: API (inline worker){{ if .Values.redis.enabled }}, bundled Redis{{ e
 Reach the API:
 {{- if .Values.ingress.enabled }}
   The following host(s) are served via Ingress:
+  {{- $scheme := ternary "https" "http" (not (empty .Values.ingress.tls)) }}
   {{- range .Values.ingress.hosts }}
-  {{- $scheme := "http" }}
-  {{- if $.Values.ingress.tls }}{{ $scheme = "https" }}{{ end }}
+  {{- $host := .host }}
   {{- range .paths }}
-    {{ $scheme }}://{{ .host }}{{ .path }}
+    {{ $scheme }}://{{ $host }}{{ .path }}
   {{- end }}
-    {{ $scheme }}://{{ .host }}/mcp   (MCP endpoint, served by the API)
+    {{ $scheme }}://{{ $host }}/mcp   (MCP endpoint, served by the API)
   {{- end }}
-{{- else if eq .Values.service.type "ClusterIP" }}
-  The Service is ClusterIP. Port-forward to reach it locally:
+{{- else }}
+  Port-forward the Service to reach it locally:
 
-    kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "certainly.fullname" . }} 8000:{{ .Values.service.port }}
+    kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "certainly.fullname" . }}-api 8000:{{ .Values.service.port }}
 
   Then open http://localhost:8000
-{{- else if eq .Values.service.type "LoadBalancer" }}
-  The Service is a LoadBalancer. Get its external address with:
-
-    kubectl --namespace {{ .Release.Namespace }} get svc {{ include "certainly.fullname" . }}
 {{- end }}
 
 Check pod status:

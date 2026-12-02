@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/zollo/certainly/actions/workflows/release.yml"><img src="https://github.com/zollo/certainly/actions/workflows/release.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/zollo/certainly/actions/workflows/ci.yml"><img src="https://github.com/zollo/certainly/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/zollo/certainly/releases"><img src="https://img.shields.io/github/v/release/zollo/certainly" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/zollo/certainly" alt="License: MIT"></a>
 </p>
@@ -325,11 +325,12 @@ enforces the format (`feat: add X`, `fix: correct Y`, `docs: …`, `ci: …`). T
 repo squash-merges with the **PR title as the commit subject**, so the title
 drives the release version.
 
-**On every merge to `main`**, CI (`.github/workflows/release.yml`) computes the
+**On every merge to `main`**, CI (`.github/workflows/ci.yml`, built from the zollo/platform
+reusable workflows) computes the
 next version from the commits since the last tag — `feat:` → minor, `fix:` →
 patch, `BREAKING CHANGE:` (or `type!:`) → major, otherwise patch — then tags it,
 publishes a **GitHub Release** with auto-generated notes, and builds and pushes
-the signed image and Helm chart. Certainly follows
+the signed, scanned image (with SBOM) and Helm chart. Certainly follows
 [Semantic Versioning](https://semver.org/) driven by
 [Conventional Commits](https://www.conventionalcommits.org/); the first release
 was seeded at `v1.0.0`.

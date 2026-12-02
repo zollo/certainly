@@ -182,10 +182,25 @@ worker:
     targetMemoryUtilizationPercentage: null
 
 service:
-  # -- Service type for the API.
-  type: ClusterIP
-  # -- Service port exposing the API.
+  # -- Port of the API's ClusterIP Service (`<fullname>-api`); expose it with the Ingress.
   port: 80
+
+# -- PodDisruptionBudgets for the API and the worker (maxUnavailable 1, so a single
+# replica never blocks a node drain). Set enabled: false to skip them.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+metrics:
+  # -- A Prometheus Operator ServiceMonitor for the API's /metrics (JSON logs and
+  # Prometheus metrics come from zollo-platform). Scraped from the pods directly:
+  # through the ingress /metrics answers 404.
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    # -- Extra labels, e.g. the one your Prometheus selects ServiceMonitors by.
+    labels: {}
 
 ingress:
   # -- Whether to create an Ingress for the API.

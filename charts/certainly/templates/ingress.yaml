@@ -6,8 +6,7 @@ kind: Ingress
 metadata:
   name: {{ $fullName }}
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: api
+    {{- include "certainly.componentLabels" (list . "api") | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -30,7 +29,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ $fullName }}
+                name: {{ $fullName }}-api
                 port:
                   number: {{ $svcPort }}
           {{- end }}

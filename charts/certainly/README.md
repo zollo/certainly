@@ -40,8 +40,11 @@ helm install certainly ./charts/certainly \
 ```
 
 By default the chart deploys the API, a worker, and a bundled Redis with a 1Gi
-persistent volume. The API is exposed as a `ClusterIP` Service; enable the
-Ingress or change `service.type` to expose it.
+persistent volume. The API is exposed as a `ClusterIP` Service (`<fullname>-api`);
+enable the Ingress to expose it. Names, labels, Services, PodDisruptionBudgets, the
+worker Deployment and the optional ServiceMonitor come from the `zollo-app` library
+chart (zollo/platform), so run `helm dependency build charts/certainly` before
+installing, linting or templating from a checkout.
 
 ## Upgrading / uninstalling
 
@@ -76,10 +79,13 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `api.autoscaling.enabled` | `false` | Enable an HPA for the API. |
 | `worker.enabled` | `true` | Deploy the background worker. |
 | `worker.replicaCount` | `1` | Worker replicas (ignored when autoscaling). |
+| `worker.concurrency` | `1` | Scan jobs each worker pod runs at once (Celery `--concurrency`). |
+| `worker.livenessProbe` | `{}` | Optional worker liveness probe (none by default). |
 | `worker.autoscaling.enabled` | `false` | Enable an HPA for the worker. |
 | `config.publicBaseUrl` | `""` | Absolute base URL for the links in MCP tool results (root-relative when empty). |
-| `service.type` | `ClusterIP` | API Service type. |
 | `service.port` | `80` | API Service port. |
+| `podDisruptionBudget.enabled` | `true` | PDBs for the API and the worker (`maxUnavailable: 1`). |
+| `metrics.serviceMonitor.enabled` | `false` | ServiceMonitor for the API's `/metrics` (Prometheus Operator). |
 | `ingress.enabled` | `false` | Create an Ingress for the API. |
 | `ingress.className` | `""` | IngressClass name. |
 | `ingress.hosts` | `certainly.local` | Ingress host/path rules. The API also serves the MCP endpoint at `/mcp`. |

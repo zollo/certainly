@@ -57,7 +57,8 @@ def test_version_uses_injected_env(client, monkeypatch):
 
     version_mod.get_build_info.cache_clear()
     monkeypatch.setenv("CERTAINLY_VERSION", "9.9.9")
-    monkeypatch.setenv("CERTAINLY_GIT_COMMIT", "abc1234")
+    # CI passes the full sha; the footer shows the short form.
+    monkeypatch.setenv("CERTAINLY_GIT_COMMIT", "abc1234" + "0" * 33)
     monkeypatch.setenv("CERTAINLY_BUILD_DATE", "2026-01-01T00:00:00Z")
     try:
         body = client.get("/api/version").json()

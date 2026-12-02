@@ -4,8 +4,7 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: {{ include "certainly.fullname" . }}-api
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: api
+    {{- include "certainly.componentLabels" (list . "api") | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
@@ -38,8 +37,7 @@ kind: HorizontalPodAutoscaler
 metadata:
   name: {{ include "certainly.fullname" . }}-worker
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: worker
+    {{- include "certainly.componentLabels" (list . "worker") | nindent 4 }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

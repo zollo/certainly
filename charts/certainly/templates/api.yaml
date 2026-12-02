@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "certainly.fullname" . }}-api
+  labels:
+    {{- include "certainly.componentLabels" (list . "api") | nindent 4 }}
+spec:
+  {{- if not .Values.api.autoscaling.enabled }}
+  replicas: {{ .Values.api.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "certainly.selectorLabels" (list . "api") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- include "certainly.configChecksum" . | nindent 8 }}
+        {{- with .Values.api.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "certainly.componentLabels" (list . "api") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "certainly.serviceAccountName" . }}
+      securityContext:
+        {{- include "zollo-app.podSecurityContext" .Values.api.podSecurityContext | nindent 8 }}
+      containers:
+        - name: api
+          image: {{ include "certainly.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["uvicorn", "certainly.main:app", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          envFrom:
+            {{- include "certainly.envFrom" . | nindent 12 }}
+          {{- with .Values.api.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.api.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.api.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- include "zollo-app.securityContext" .Values.api.securityContext | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- include "zollo-app.scheduling" .Values.api | nindent 6 }}
+---
+{{ include "zollo-app.service" (dict "root" . "component" "api" "port" .Values.service.port) }}
+---
+{{ include "zollo-app.pdb" (dict "root" . "component" "api") }}
+{{- /* Prometheus scrapes the API pods' /metrics (zollo_platform.observability) directly;
+through the ingress /metrics answers 404. */}}
+---
+{{ include "zollo-app.serviceMonitor" (dict "root" . "component" "api") }}

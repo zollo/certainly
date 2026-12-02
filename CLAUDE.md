@@ -84,14 +84,25 @@ Redis is the Celery broker, the result cache and the share store; there is no da
 
 ## CI, releases & deployments
 
-`.github/workflows/release.yml`: tests and a multi-arch image build on every PR; on push to `main`
-it computes the next semver (Conventional Commits, seeded at v1.0.0), creates the release,
-publishes a signed image `ghcr.io/zollo/certainly` and the chart
-`oci://ghcr.io/zollo/charts/certainly`. PR titles must be Conventional Commits (`pr-title.yml`);
-squash merge.
+`.github/workflows/ci.yml` is assembled from the zollo/platform reusable workflows (`@main`):
+backend (`python-ci`: ruff, pytest incl. the `docs/` drift test, pip-audit), smoke
+(`compose-smoke`: the compose stack boots; certainly's checks cover the UI, `/openapi.json`,
+`/metrics` (200 direct, 404 proxied), a keyless MCP `tools/list`, a Celery ping and a scan run
+end to end), chart-lint and security (gitleaks, CodeQL; a release needs it green). **Only on
+push to `main`:** `version` (`release`) computes the next semver and creates the GitHub release;
+`api-spec` attaches the versioned OpenAPI spec and MCP tool list; `images` builds
+`ghcr.io/zollo/certainly` (amd64 + arm64), scans it with Grype, signs it with cosign, attests
+provenance and attaches the SBOM (build args `APP_VERSION`/`GIT_COMMIT`/`BUILD_TIME`, mapped to
+`CERTAINLY_*` in the Dockerfile); `chart` (`chart-publish`) publishes the Helm chart. PR titles
+must be Conventional Commits (`pr-title.yml`); squash merge. Change shared CI behaviour in
+zollo/platform, not here.
 
-- `charts/certainly/`: Helm chart (API, workers with HPA, Redis; the API serves `/mcp`).
-  Deployed by Argo CD from zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
+- `charts/certainly/`: Helm chart (API with `/mcp`, Celery workers with HPA, Redis). Names,
+  labels, Services (`<fullname>-api`), PodDisruptionBudgets, the worker Deployment and the
+  optional `metrics.serviceMonitor` come from the `zollo-app` library chart (zollo/platform
+  `charts/zollo-app`); Redis uses `stablePodLabels`, so a release doesn't restart it. Run
+  `helm dependency build charts/certainly` before `helm lint` or `helm template`. Deployed by
+  Argo CD from zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
 - `deploy/truenas/`: legacy TrueNAS compose (being retired, see the Zollo Platform plan).
 
 <!-- zollo-platform:begin (managed by zollo/platform tools/bootstrap; edit there) -->
