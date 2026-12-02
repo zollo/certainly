@@ -33,6 +33,7 @@ jobs:
   # The release builds amd64 + arm64; catch an arm64-only break before a release exists.
   image:
     name: Image (multi-arch build)
+    needs: [backend]
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
@@ -61,7 +62,7 @@ jobs:
         api=http://localhost:8000
         get() { curl -fsS "$api$1"; }
         code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
-        body=$(get /); grep -q '<title>' <<<"$body"
+        body=$(get /); grep -q '<title>Certainly' <<<"$body"
         jq -e '.info.title == "Certainly"' <<<"$(get /openapi.json)"
         # Prometheus scrapes the pod; through a proxy /metrics is hidden.
         test "$(code $api/metrics)" = "200"
