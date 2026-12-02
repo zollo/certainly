@@ -54,7 +54,8 @@ async def metrics_stay_in_cluster(request: Request, call_next):
     """The ingress sends every path to this app, and the API is public; Prometheus
     scrapes the pod directly, without forwarding headers."""
     if request.url.path == "/metrics" and any(
-        h in request.headers for h in ("x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded")
+        h in request.headers
+        for h in ("x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded")
     ):
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     return await call_next(request)
@@ -82,7 +83,7 @@ def version() -> dict:
 
 @app.get("/api/config", tags=["meta"], operation_id="get_config")
 def config() -> dict:
-    """Non-sensitive configuration: the per-request target limit, cache TTL, default port and sharing."""
+    """Non-sensitive configuration: the per-request target limit, cache TTL, default port and sharing."""  # noqa: E501
     return public_config(settings)
 
 
@@ -105,11 +106,11 @@ def create_scan(request: ScanRequest, http_request: Request) -> SubmitResponse:
             settings=settings,
         )
     except InvalidScanRequest as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except SharingDisabledError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except QueueUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     # Links are rooted at the caller's origin. An MCP tool call runs this route
     # in-process, with an internal origin no client can reach, so its links use the

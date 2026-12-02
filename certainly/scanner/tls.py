@@ -11,10 +11,9 @@ import socket
 import ssl
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Optional
 
 # Ordered from oldest/weakest to newest/strongest.
-PROTOCOL_VERSIONS: list[tuple[str, "ssl.TLSVersion"]] = [
+PROTOCOL_VERSIONS: list[tuple[str, ssl.TLSVersion]] = [
     ("SSLv3", ssl.TLSVersion.SSLv3),
     ("TLSv1.0", ssl.TLSVersion.TLSv1),
     ("TLSv1.1", ssl.TLSVersion.TLSv1_1),
@@ -37,7 +36,9 @@ _VERSION_STRING = {
 }
 
 # Substrings that mark a cipher as weak/broken.
-_WEAK_MARKERS = ("RC4", "DES", "3DES", "NULL", "EXPORT", "MD5", "ANON", "ADH", "AECDH", "IDEA", "SEED")
+_WEAK_MARKERS = (
+    "RC4", "DES", "3DES", "NULL", "EXPORT", "MD5", "ANON", "ADH", "AECDH", "IDEA", "SEED",
+)
 _FS_MARKERS = ("ECDHE", "DHE")
 _AEAD_MARKERS = ("GCM", "CHACHA20", "CCM")
 
@@ -93,7 +94,7 @@ CANDIDATE_CIPHERS: list[str] = [
 class Cipher:
     name: str
     protocol: str
-    bits: Optional[int] = None
+    bits: int | None = None
     forward_secrecy: bool = False
     strong: bool = True
     aead: bool = False
@@ -103,17 +104,17 @@ class Cipher:
 class ProbeOutcome:
     hostname: str
     port: int
-    ip_address: Optional[str] = None
+    ip_address: str | None = None
     reachable: bool = False
-    error: Optional[str] = None
+    error: str | None = None
     supported_protocols: dict[str, bool] = field(default_factory=dict)
-    leaf_cert_der: Optional[bytes] = None
+    leaf_cert_der: bytes | None = None
     chain_der: list[bytes] = field(default_factory=list)
     ciphers: list[Cipher] = field(default_factory=list)
-    negotiated_tls13_cipher: Optional[str] = None
+    negotiated_tls13_cipher: str | None = None
 
 
-def classify_cipher(name: str, protocol: str, bits: Optional[int]) -> Cipher:
+def classify_cipher(name: str, protocol: str, bits: int | None) -> Cipher:
     """Classify a cipher suite by strength / forward secrecy / AEAD."""
     upper = name.upper()
     weak = any(marker in upper for marker in _WEAK_MARKERS)
@@ -128,7 +129,7 @@ def classify_cipher(name: str, protocol: str, bits: Optional[int]) -> Cipher:
                   forward_secrecy=fs, strong=strong, aead=aead)
 
 
-def resolve(hostname: str, port: int, timeout: float) -> Optional[str]:
+def resolve(hostname: str, port: int, timeout: float) -> str | None:
     """Return the first resolved IP address for ``hostname``, or ``None``."""
     try:
         infos = socket.getaddrinfo(hostname, port, proto=socket.IPPROTO_TCP)
@@ -137,7 +138,7 @@ def resolve(hostname: str, port: int, timeout: float) -> Optional[str]:
         return None
 
 
-def _base_context(min_v: "ssl.TLSVersion", max_v: "ssl.TLSVersion") -> ssl.SSLContext:
+def _base_context(min_v: ssl.TLSVersion, max_v: ssl.TLSVersion) -> ssl.SSLContext:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -155,7 +156,7 @@ def _base_context(min_v: "ssl.TLSVersion", max_v: "ssl.TLSVersion") -> ssl.SSLCo
 
 
 def probe_protocol(hostname: str, port: int, version_name: str,
-                   version: "ssl.TLSVersion", timeout: float) -> bool:
+                   version: ssl.TLSVersion, timeout: float) -> bool:
     """Return True if the server completes a handshake at ``version``."""
     ctx = _base_context(version, version)
     try:
@@ -163,11 +164,13 @@ def probe_protocol(hostname: str, port: int, version_name: str,
             with ctx.wrap_socket(sock, server_hostname=hostname) as tls:
                 negotiated = tls.version()
                 return negotiated == _VERSION_STRING.get(version_name, version_name)
-    except (ssl.SSLError, socket.timeout, OSError, ValueError):
+    except (TimeoutError, ssl.SSLError, OSError, ValueError):
         return False
 
 
-def fetch_chain(hostname: str, port: int, timeout: float) -> tuple[Optional[bytes], list[bytes], Optional[str]]:
+def fetch_chain(
+    hostname: str, port: int, timeout: float
+) -> tuple[bytes | None, list[bytes], str | None]:
     """Retrieve the leaf certificate and, if possible, the full chain.
 
     Returns ``(leaf_der, chain_der, negotiated_version)``.
@@ -192,12 +195,12 @@ def fetch_chain(hostname: str, port: int, timeout: float) -> tuple[Optional[byte
                     except Exception:  # pragma: no cover - best effort
                         chain = []
                 return leaf, chain, tls.version()
-    except (ssl.SSLError, socket.timeout, OSError) as exc:
+    except (TimeoutError, ssl.SSLError, OSError) as exc:
         return None, [], str(exc)
 
 
-def _test_cipher(hostname: str, port: int, version: "ssl.TLSVersion",
-                 version_name: str, cipher: str, timeout: float) -> Optional[Cipher]:
+def _test_cipher(hostname: str, port: int, version: ssl.TLSVersion,
+                 version_name: str, cipher: str, timeout: float) -> Cipher | None:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -218,14 +221,14 @@ def _test_cipher(hostname: str, port: int, version: "ssl.TLSVersion",
                     return None
                 name, _proto, bits = info
                 return classify_cipher(name, version_name, bits)
-    except (ssl.SSLError, socket.timeout, OSError, ValueError):
+    except (TimeoutError, ssl.SSLError, OSError, ValueError):
         return None
 
 
 def enumerate_ciphers(hostname: str, port: int, supported: dict[str, bool],
                       timeout: float, max_workers: int) -> list[Cipher]:
     """Enumerate cipher suites offered across supported legacy protocols."""
-    tasks: list[tuple[str, "ssl.TLSVersion", str]] = []
+    tasks: list[tuple[str, ssl.TLSVersion, str]] = []
     for name, version in PROTOCOL_VERSIONS:
         if name == "TLSv1.3":
             continue  # TLS 1.3 suites are handled separately.
@@ -301,8 +304,8 @@ def probe_host(hostname: str, port: int, timeout: float, max_workers: int) -> Pr
     return outcome
 
 
-def _negotiated_cipher(hostname: str, port: int, version: "ssl.TLSVersion",
-                       timeout: float) -> Optional[Cipher]:
+def _negotiated_cipher(hostname: str, port: int, version: ssl.TLSVersion,
+                       timeout: float) -> Cipher | None:
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
@@ -320,7 +323,7 @@ def _negotiated_cipher(hostname: str, port: int, version: "ssl.TLSVersion",
                 name, _proto, bits = info
                 vname = "TLSv1.3" if version == ssl.TLSVersion.TLSv1_3 else tls.version()
                 return classify_cipher(name, vname or "TLSv1.3", bits)
-    except (ssl.SSLError, socket.timeout, OSError, ValueError):
+    except (TimeoutError, ssl.SSLError, OSError, ValueError):
         return None
 
 

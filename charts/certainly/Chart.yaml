@@ -3,7 +3,7 @@ name: certainly
 description: A Helm chart to deploy Certainly, an open-source SSL/TLS analyzer.
 type: application
 
-# Placeholders: the release workflow (.github/workflows/release.yml) packages the
+# Placeholders: the release workflow (.github/workflows/ci.yml, chart job) packages the
 # chart with version and appVersion both set to the release (X.Y.Z) and publishes
 # it to oci://ghcr.io/zollo/charts. A source checkout has no appVersion, so
 # image.tag falls back to "latest".
@@ -21,3 +21,9 @@ keywords:
 maintainers:
   - name: zollo
     url: https://github.com/zollo
+
+dependencies:
+  # Shared helpers (names, labels, Service, ServiceMonitor, PDB, workers) from zollo/platform.
+  - name: zollo-app
+    version: 0.3.0
+    repository: oci://ghcr.io/zollo/charts

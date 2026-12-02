@@ -6,8 +6,6 @@ degrades to a no-op, so the app keeps working without a cache.
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from .models import HostResult
 
 _KEY_PREFIX = "certainly:cache:"
@@ -26,7 +24,7 @@ class ResultCache:
     def _key(hostname: str, port: int) -> str:
         return f"{_KEY_PREFIX}{hostname.lower()}:{port}"
 
-    def get(self, hostname: str, port: int) -> Optional[HostResult]:
+    def get(self, hostname: str, port: int) -> HostResult | None:
         if not self.enabled:
             return None
         try:

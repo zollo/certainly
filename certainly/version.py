@@ -8,7 +8,8 @@ The three values below identify exactly which build is running:
 
 In a released container these are injected at image build time through the
 ``CERTAINLY_VERSION``, ``CERTAINLY_GIT_COMMIT`` and ``CERTAINLY_BUILD_DATE``
-environment variables (see the Dockerfile and the release workflow). Outside a
+environment variables (the Dockerfile maps the release workflow's APP_VERSION,
+GIT_COMMIT and BUILD_TIME build args to them; the commit is shortened here). Outside a
 built image — local development, tests, an editable install — the environment
 variables are absent, so we fall back to the packaged version and, when a git
 checkout is present, the live commit. Every field always resolves to a
@@ -52,7 +53,8 @@ def _git_short_commit() -> str | None:
 def get_build_info() -> dict[str, str]:
     """Return build metadata for the footer, with sensible dev fallbacks."""
     version = os.getenv("CERTAINLY_VERSION") or __version__
-    commit = os.getenv("CERTAINLY_GIT_COMMIT") or _git_short_commit() or "unknown"
+    # CI passes the full sha; the footer shows the short form.
+    commit = (os.getenv("CERTAINLY_GIT_COMMIT") or "")[:7] or _git_short_commit() or "unknown"
     build_date = os.getenv("CERTAINLY_BUILD_DATE") or "dev"
     return {"version": version, "commit": commit, "build_date": build_date}
 

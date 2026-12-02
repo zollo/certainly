@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import urllib.parse
 import urllib.request
-from typing import Optional
 
 DEFAULT_DOH_URL = "https://dns.google/resolve"
 _CAA_TYPE = 257  # DNS resource record type for CAA
@@ -39,7 +38,7 @@ def _query(name: str, timeout: float, doh_url: str) -> list[str]:
 
 
 def lookup_caa(hostname: str, timeout: float,
-               doh_url: str = DEFAULT_DOH_URL) -> Optional[list[str]]:
+               doh_url: str = DEFAULT_DOH_URL) -> list[str] | None:
     """Return CAA records published at ``hostname``.
 
     ``None`` means the lookup could not be completed; an empty list means the

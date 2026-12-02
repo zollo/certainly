@@ -24,8 +24,7 @@ import http.client
 import ipaddress
 import socket
 import ssl
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
 from cryptography import x509
@@ -41,7 +40,7 @@ _CLOCK_SKEW = timedelta(minutes=5)
 
 # --- SSRF guard: resolve once, allow only public addresses, pin on connect ---
 
-def _resolve_public(host: str) -> Optional[list[str]]:
+def _resolve_public(host: str) -> list[str] | None:
     """Resolve ``host`` and return its addresses only if *all* of them are
     globally routable, else ``None``.
 
@@ -102,8 +101,8 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self.sock = self._context.wrap_socket(sock, server_hostname=self.host)
 
 
-def _safe_open(url: str, timeout: float, data: Optional[bytes] = None,
-               content_type: Optional[str] = None) -> Optional[bytes]:
+def _safe_open(url: str, timeout: float, data: bytes | None = None,
+               content_type: str | None = None) -> bytes | None:
     """SSRF-guarded HTTP(S) fetch: public host only, address-pinned, no
     redirects (http.client never follows them), size-capped."""
     parsed = urlparse(url)
@@ -122,7 +121,7 @@ def _safe_open(url: str, timeout: float, data: Optional[bytes] = None,
     if content_type:
         headers["Content-Type"] = content_type
 
-    conn: Optional[http.client.HTTPConnection] = None
+    conn: http.client.HTTPConnection | None = None
     try:
         if parsed.scheme == "https":
             conn = _PinnedHTTPSConnection(
@@ -178,7 +177,7 @@ def _issued(leaf: x509.Certificate, candidate: x509.Certificate) -> bool:
     return True
 
 
-def select_issuer(leaf_der: bytes, candidate_ders: list[bytes]) -> Optional[bytes]:
+def select_issuer(leaf_der: bytes, candidate_ders: list[bytes]) -> bytes | None:
     """Return the DER of the first candidate that provably issued ``leaf_der``."""
     try:
         leaf = x509.load_der_x509_certificate(leaf_der)
@@ -194,11 +193,11 @@ def select_issuer(leaf_der: bytes, candidate_ders: list[bytes]) -> Optional[byte
     return None
 
 
-def _as_utc(value) -> Optional[datetime]:
+def _as_utc(value) -> datetime | None:
     if value is None:
         return None
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value
 
 
@@ -217,7 +216,7 @@ def _verify_signature(pubkey, signature: bytes, data: bytes, hash_algo) -> bool:
         return False
 
 
-def _responder_keys(response: "ocsp.OCSPResponse", issuer: x509.Certificate) -> list:
+def _responder_keys(response: ocsp.OCSPResponse, issuer: x509.Certificate) -> list:
     """Return every public key authorised to have signed ``response``.
 
     The issuer may always sign directly, so its key is always a candidate (an
@@ -228,7 +227,7 @@ def _responder_keys(response: "ocsp.OCSPResponse", issuer: x509.Certificate) -> 
     responder.
     """
     keys = [issuer.public_key()]
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for cert in (response.certificates or []):
         # Must be signed by the issuer.
         if not _verify_signature(issuer.public_key(), cert.signature,
@@ -285,7 +284,7 @@ def validate_response(raw: bytes, leaf: x509.Certificate,
     # Freshness. A missing nextUpdate leaves no upper bound, which would let a
     # captured "good" response be replayed indefinitely after revocation, so it
     # is treated as unavailable.
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     this_update = _as_utc(response.this_update_utc)
     next_update = _as_utc(response.next_update_utc)
     if this_update is None or this_update - _CLOCK_SKEW > now:
@@ -310,7 +309,7 @@ def validate_response(raw: bytes, leaf: x509.Certificate,
     return "unknown"
 
 
-def check_ocsp(leaf_der: bytes, issuer_der: Optional[bytes], url: str,
+def check_ocsp(leaf_der: bytes, issuer_der: bytes | None, url: str,
                timeout: float) -> str:
     """Query the OCSP responder for ``leaf_der`` and return a validated status.
 
@@ -336,7 +335,7 @@ def check_ocsp(leaf_der: bytes, issuer_der: Optional[bytes], url: str,
     return validate_response(raw, leaf, issuer)
 
 
-def fetch_issuer(leaf_der: bytes, ca_issuer_urls: list[str], timeout: float) -> Optional[bytes]:
+def fetch_issuer(leaf_der: bytes, ca_issuer_urls: list[str], timeout: float) -> bytes | None:
     """Best-effort issuer retrieval via the AIA caIssuers URL (DER or PKCS7).
 
     Used when the server did not supply the chain (e.g. the TLS stack could not

@@ -24,3 +24,7 @@ htmlcov/
 *.swp
 .idea/
 .vscode/
+
+# Helm dependencies (helm dependency build charts/certainly)
+charts/certainly/charts/
+charts/certainly/Chart.lock

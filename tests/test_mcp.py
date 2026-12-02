@@ -10,6 +10,8 @@ import os
 os.environ.setdefault("CERTAINLY_USE_INLINE_WORKER", "true")
 os.environ.setdefault("CERTAINLY_MAX_TARGETS_PER_REQUEST", "3")
 
+from datetime import UTC
+
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -85,7 +87,8 @@ def test_tools_are_the_api_operations(server):
 
 def test_public_no_key_needed(server):
     init = rpc(server, "initialize", {
-        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"},
+        "protocolVersion": "2025-06-18", "capabilities": {},
+        "clientInfo": {"name": "t", "version": "1"},
     })
     assert init["serverInfo"]["name"] == "certainly"
     # A bearer sent anyway is ignored.
@@ -130,14 +133,14 @@ def test_scan_status_view(server):
 def test_status_view_of_in_flight_job(server):
     # The inline worker finishes synchronously, so store a still-queued job
     # directly to exercise the completed=0 / finished_at=None path.
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from certainly.models import JobResult, JobStatus
 
     job = JobResult(
         job_id="inflight123",
         status=JobStatus.RUNNING,
-        submitted_at=datetime.now(timezone.utc),
+        submitted_at=datetime.now(UTC),
         targets=["example.com", "test.com"],
     )
     jobs._store_for(get_settings()).save(job)

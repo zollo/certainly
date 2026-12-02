@@ -1,7 +1,7 @@
 """X.509 certificate parsing and validation helpers."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
@@ -203,7 +203,7 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
 
     not_before = _as_utc(cert)
     not_after = _as_utc_after(cert)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     key_type, key_bits = _key_details(cert)
     sig_hash = (cert.signature_hash_algorithm.name.lower()
@@ -242,12 +242,12 @@ def _as_utc(cert: x509.Certificate) -> datetime:
     # ``not_valid_before_utc`` is preferred on newer cryptography versions.
     value = getattr(cert, "not_valid_before_utc", None)
     if value is None:  # pragma: no cover - older cryptography
-        value = cert.not_valid_before.replace(tzinfo=timezone.utc)
+        value = cert.not_valid_before.replace(tzinfo=UTC)
     return value
 
 
 def _as_utc_after(cert: x509.Certificate) -> datetime:
     value = getattr(cert, "not_valid_after_utc", None)
     if value is None:  # pragma: no cover - older cryptography
-        value = cert.not_valid_after.replace(tzinfo=timezone.utc)
+        value = cert.not_valid_after.replace(tzinfo=UTC)
     return value

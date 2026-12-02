@@ -1,5 +1,5 @@
 """Tests for the extended certificate details and new findings (no network)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -18,7 +18,7 @@ from certainly.scanner.scoring import score_host
 # --------------------------------------------------------------------------- #
 def _make_cert_der(hostname="example.com", ocsp=True, crl=True, must_staple=True):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     builder = (
         x509.CertificateBuilder()
         .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, hostname)]))
@@ -118,7 +118,7 @@ def test_caa_lookup_error_returns_none(monkeypatch):
 # New findings in the scorer
 # --------------------------------------------------------------------------- #
 def _host_with_cert(**cert_overrides) -> HostResult:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     cert_kw = dict(
         subject="example.com", subject_alt_names=["example.com"], issuer="Example CA",
         serial_number="ABCD", not_before=now - timedelta(days=10),

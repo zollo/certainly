@@ -6,8 +6,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: {{ $redisName }}
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "certainly.componentLabels" (list . "redis") | nindent 4 }}
 spec:
   accessModes:
     {{- toYaml .Values.redis.persistence.accessModes | nindent 4 }}
@@ -24,21 +23,19 @@ kind: Deployment
 metadata:
   name: {{ $redisName }}
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "certainly.componentLabels" (list . "redis") | nindent 4 }}
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
     matchLabels:
-      {{- include "certainly.selectorLabels" . | nindent 6 }}
-      app.kubernetes.io/component: redis
+      {{- include "certainly.selectorLabels" (list . "redis") | nindent 6 }}
   template:
     metadata:
+      # Stable labels: a release doesn't restart Redis (and drop the queue) unless its spec changes.
       labels:
-        {{- include "certainly.selectorLabels" . | nindent 8 }}
-        app.kubernetes.io/component: redis
+        {{- include "zollo-app.stablePodLabels" (list . "redis") | nindent 8 }}
     spec:
       {{- with .Values.redis.podSecurityContext }}
       securityContext:
@@ -102,8 +99,7 @@ kind: Service
 metadata:
   name: {{ $redisName }}
   labels:
-    {{- include "certainly.labels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "certainly.componentLabels" (list . "redis") | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -112,6 +108,5 @@ spec:
       targetPort: redis
       protocol: TCP
   selector:
-    {{- include "certainly.selectorLabels" . | nindent 4 }}
-    app.kubernetes.io/component: redis
+    {{- include "certainly.selectorLabels" (list . "redis") | nindent 4 }}
 {{- end }}

@@ -4,13 +4,12 @@ from __future__ import annotations
 import http.client
 import ssl
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass
 class HstsResult:
     present: bool = False
-    max_age: Optional[int] = None
+    max_age: int | None = None
     include_subdomains: bool = False
     preload: bool = False
 

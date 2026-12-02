@@ -4,9 +4,8 @@ A synthetic issuer + leaf + signed OCSP responses are generated in-process so
 the full validation path (CertID match, freshness, signature, delegated
 responder) can be exercised deterministically.
 """
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -36,7 +35,7 @@ def _name(cn):
 
 
 def _cert(subject, issuer_name, pub, signer_key, *, ca=False, ocsp_signing=False):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     b = (
         x509.CertificateBuilder()
         .subject_name(subject).issuer_name(issuer_name).public_key(pub)
@@ -66,7 +65,7 @@ _LEAF_DER = _leaf.public_bytes(_DER)
 
 def _ocsp_response(status, *, signer_key=_issuer_key, responder_cert=_issuer,
                    embed=None, this_update=None, next_update=_SENTINEL, leaf=_leaf):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     this_update = this_update or (now - timedelta(hours=1))
     # next_update defaults to a fresh value; pass None explicitly to omit it.
     if next_update is _SENTINEL:
@@ -74,7 +73,9 @@ def _ocsp_response(status, *, signer_key=_issuer_key, responder_cert=_issuer,
     kwargs = dict(
         cert=leaf, issuer=_issuer, algorithm=hashes.SHA256(),
         cert_status=status, this_update=this_update, next_update=next_update,
-        revocation_time=(now - timedelta(hours=2)) if status == ocsp.OCSPCertStatus.REVOKED else None,
+        revocation_time=(
+            (now - timedelta(hours=2)) if status == ocsp.OCSPCertStatus.REVOKED else None
+        ),
         revocation_reason=None,
     )
     builder = ocsp.OCSPResponseBuilder().add_response(**kwargs).responder_id(
@@ -135,7 +136,7 @@ def test_certid_mismatch_is_unavailable():
 
 
 def test_stale_response_is_unavailable():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     raw = _ocsp_response(
         ocsp.OCSPCertStatus.GOOD,
         this_update=now - timedelta(days=10), next_update=now - timedelta(days=5),
@@ -144,7 +145,7 @@ def test_stale_response_is_unavailable():
 
 
 def test_future_response_is_unavailable():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     raw = _ocsp_response(
         ocsp.OCSPCertStatus.GOOD,
         this_update=now + timedelta(days=2), next_update=now + timedelta(days=3),
