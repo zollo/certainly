@@ -71,7 +71,8 @@ publishes a signed image `ghcr.io/zollo/certainly` and the chart
 `oci://ghcr.io/zollo/charts/certainly`. PR titles must be Conventional Commits (`pr-title.yml`);
 squash merge.
 
-- `charts/certainly/`: Helm chart (API, workers with HPA, Redis). Deployed by Argo CD from
+- `charts/certainly/`: Helm chart (API, workers with HPA, Redis; optional MCP server via
+  `mcp.enabled`, exposed at `mcp.path` on the ingress hosts). Deployed by Argo CD from
   zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
 - `deploy/truenas/`: legacy TrueNAS compose (being retired, see the Zollo Platform plan).
 

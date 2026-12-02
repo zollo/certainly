@@ -25,6 +25,9 @@ data:
   CERTAINLY_JOB_RESULT_TTL_SECONDS: {{ .Values.config.jobResultTtlSeconds | quote }}
   CERTAINLY_JOB_TIMEOUT_SECONDS: {{ .Values.config.jobTimeoutSeconds | quote }}
   CERTAINLY_USE_INLINE_WORKER: {{ .Values.config.useInlineWorker | quote }}
+  {{- with .Values.config.publicBaseUrl }}
+  CERTAINLY_PUBLIC_BASE_URL: {{ . | quote }}
+  {{- end }}
   {{- $redisUrl := include "certainly.redisUrl" . }}
   {{- if $redisUrl }}
   CERTAINLY_REDIS_URL: {{ $redisUrl | quote }}
