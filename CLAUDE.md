@@ -22,6 +22,11 @@ docker compose up --build                   # redis + api + worker
 
 ## Architecture
 
+**Shared code** comes from the `zollo-platform` package (zollo/platform `python/`, installed
+from its GitHub release wheel): JSON logging with request ids + Prometheus `/metrics`
+(`install_observability`), the OpenAPI-generated MCP server and the OpenAPI export CLI. Fix
+shared behaviour there and bump the wheel version here.
+
 **One package, one image** (`certainly/`, `Dockerfile`): the same image is the API/web process
 (`uvicorn certainly.main:app`) or a worker (`python -m certainly.worker`), chosen by the command.
 Redis is the RQ job queue, the result cache and the share store; there is no database.
@@ -39,15 +44,21 @@ Redis is the RQ job queue, the result cache and the share store; there is no dat
   `caa.py` (DNS CAA over DoH), `http_checks.py`, and `scoring.py` (weighted protocol / key
   exchange / cipher components plus caps for weak conditions; the methodology follows the SSL
   Labs rating guide).
-- `mcp_server.py`: MCP server (FastMCP) whose tools (`health`, `version`, `get_config`,
-  `scan`, `get_job`, `get_job_status`, `get_share`) mirror the REST API. Both front ends share
-  `jobs.submit_scan_request` (validation + enqueue) and the `presenters.py` response shapers
-  (`build_submit_response`, `job_status_view`, `public_config`), so they never drift. Run with
-  `python -m certainly.mcp_server` (stdio default; `CERTAINLY_MCP_TRANSPORT=streamable-http`
-  for HTTP). Same image, another role, like the worker.
-- `presenters.py`: outward-facing response/presentation shaping shared by `main.py` and
-  `mcp_server.py`, kept above the job/queue and settings layers so those don't depend on
-  web-facing shapes.
+- `mcp_server.py`: MCP server at `/mcp`, served by the API process. Tools are **generated from
+  `app.openapi()`** by `zollo_platform.mcp` (one per `operationId`, run in-process through the
+  real route), so a new route is a new tool: give it an `operation_id` and a docstring (the
+  tool description). `EXCLUDED` lists operations that aren't tools, with the reason. It is a
+  public server (`resolve_user=None`): the API has no accounts. Tool calls run with the
+  internal origin `MCP_INTERNAL_HOST`, so `create_scan` roots their links at
+  `CERTAINLY_PUBLIC_BASE_URL` (root-relative when unset); REST callers get their own origin.
+  `/metrics` (zollo-platform) answers 404 to proxied requests, since the ingress routes every
+  path here; Prometheus scrapes the pod directly.
+- `openapi_export.py`: writes `docs/openapi.json` and `docs/mcp-tools.json`, the published
+  contract (`python -m certainly.openapi_export docs/openapi.json --mcp-tools
+  docs/mcp-tools.json --version 1.0.0`, the package `__version__`); `tests/test_mcp.py` fails
+  when they are stale.
+- `presenters.py`: outward-facing response/presentation shaping for `main.py`, kept above the
+  job/queue and settings layers so those don't depend on web-facing shapes.
 - `config.py`: `pydantic-settings`, `CERTAINLY_` prefix, every field documented with
   `Field(description=...)`; `.env.example` lists them all.
 - `web/static/`: vanilla HTML/CSS/JS UI (light/dark), logo and icons; no build step.
@@ -71,9 +82,8 @@ publishes a signed image `ghcr.io/zollo/certainly` and the chart
 `oci://ghcr.io/zollo/charts/certainly`. PR titles must be Conventional Commits (`pr-title.yml`);
 squash merge.
 
-- `charts/certainly/`: Helm chart (API, workers with HPA, Redis; optional MCP server via
-  `mcp.enabled`, exposed at `mcp.path` on the ingress hosts). Deployed by Argo CD from
-  zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
+- `charts/certainly/`: Helm chart (API, workers with HPA, Redis; the API serves `/mcp`).
+  Deployed by Argo CD from zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
 - `deploy/truenas/`: legacy TrueNAS compose (being retired, see the Zollo Platform plan).
 
 <!-- zollo-platform:begin (managed by zollo/platform tools/bootstrap; edit there) -->

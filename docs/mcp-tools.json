@@ -1,0 +1,234 @@
+{
+  "server": "certainly",
+  "transport": "streamable-http",
+  "path": "/mcp",
+  "auth": "none (public)",
+  "generated_from": "openapi.json (one tool per operationId)",
+  "excluded_operations": {
+    "health": "Infrastructure probe."
+  },
+  "tools": [
+    {
+      "name": "get_config",
+      "title": "Config",
+      "description": "Non-sensitive configuration: the per-request target limit, cache TTL, default port and sharing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Response Get Config"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_job",
+      "title": "Read Job",
+      "description": "Return the full job record, including results when finished.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_job_status",
+      "title": "Read Job Status",
+      "description": "Return a lightweight status view for polling (`finished` when results are ready).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Get Job Status"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_share",
+      "title": "Read Share",
+      "description": "Return a publicly shared result (no auth). 404 once it expires.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "share_id": {
+            "type": "string",
+            "title": "Share Id"
+          }
+        },
+        "required": [
+          "share_id"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "scan",
+      "title": "Create Scan",
+      "description": "Queue an SSL/TLS scan for one or more targets and return a job id.\n\nTargets are hostnames or URLs (`example.com`, `example.com:8443`,\n`https://example.com`), at most `max_targets_per_request` (see the config). The\nscan runs asynchronously: poll the status URL until it reports `finished`, then\nread the full job. `share` also saves the result under a public, expiring share\nURL (when sharing is enabled). A 503 means the job queue is briefly unreachable:\nthe same request may succeed on retry.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Targets",
+            "description": "Hostnames or URLs to analyze, e.g. 'example.com' or 'https://example.com:443'.",
+            "examples": [
+              [
+                "example.com",
+                "badssl.com",
+                "https://github.com"
+              ]
+            ]
+          },
+          "bypass_cache": {
+            "type": "boolean",
+            "title": "Bypass Cache",
+            "description": "Force a fresh scan even if a cached result exists.",
+            "default": false
+          },
+          "share": {
+            "type": "boolean",
+            "title": "Share",
+            "description": "Save the results and make them publicly shareable via a unique URL. Disabled by default; shared results expire after a configured TTL.",
+            "default": false
+          }
+        },
+        "required": [
+          "targets"
+        ]
+      },
+      "outputSchema": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "status": {
+            "$ref": "#/$defs/JobStatus"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "status_url": {
+            "type": "string",
+            "title": "Status Url"
+          },
+          "result_url": {
+            "type": "string",
+            "title": "Result Url"
+          },
+          "share_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Id"
+          },
+          "share_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "status",
+          "targets",
+          "status_url",
+          "result_url"
+        ],
+        "title": "SubmitResponse",
+        "description": "Response returned immediately after a scan is queued.",
+        "$defs": {
+          "JobStatus": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "finished",
+              "failed"
+            ],
+            "title": "JobStatus",
+            "description": "Lifecycle states for a scan job."
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "version",
+      "title": "Version",
+      "description": "Build metadata: version, commit and build date.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "outputSchema": {
+        "additionalProperties": true,
+        "type": "object",
+        "title": "Response Version"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

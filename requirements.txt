@@ -1,8 +1,11 @@
-fastapi==0.115.6
-uvicorn[standard]==0.34.0
+fastapi==0.143.3
+uvicorn[standard]==0.54.0
 pydantic==2.14.4
-pydantic-settings==2.7.1
+pydantic-settings==2.16.0
 cryptography==44.0.0
 redis==5.2.1
 rq==2.1.0
-mcp==1.30.0
+mcp==2.3.0
+httpx2==2.16.2
+prometheus-client==0.26.0
+zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.4/zollo_platform-0.1.4-py3-none-any.whl

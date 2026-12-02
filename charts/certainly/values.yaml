@@ -53,8 +53,9 @@ config:
   # Run jobs in-process instead of on a worker. Leave false in Kubernetes.
   useInlineWorker: false
   # Absolute base URL this deployment is reached at (e.g. https://certainly.zollo.net).
-  # Used by the MCP server to build absolute status/result/share links (it has no
-  # HTTP request to derive them from). Leave "" for root-relative paths.
+  # Roots status/result/share links in MCP tool results (/mcp is served by the
+  # API; tool calls run in-process, with no public origin). "" gives root-relative
+  # paths. REST responses always use the request's own origin.
   publicBaseUrl: ""
 
 # -- Additional plain environment variables for every workload. Rendered into
@@ -173,73 +174,6 @@ worker:
     maxReplicas: 10
     targetCPUUtilizationPercentage: 80
     targetMemoryUtilizationPercentage: null
-
-mcp:
-  # -- Deploy the MCP server (same image, `python -m certainly.mcp_server`) over
-  # streamable-HTTP. Its tools mirror the REST API; it shares the ConfigMap/Secret
-  # (and thus Redis) with the API. Off by default.
-  enabled: false
-  # -- Number of MCP replicas. The HTTP transport runs stateless, so it scales
-  # horizontally (see config below).
-  replicaCount: 1
-  # -- Container/listen port for the MCP HTTP transport.
-  port: 8900
-  # -- HTTP path the MCP endpoint is served at (also the ingress route path).
-  path: /mcp
-  # -- Run the HTTP transport statelessly (no per-session state between requests).
-  statelessHttp: true
-  # -- Extra pod annotations for the MCP deployment.
-  podAnnotations: {}
-  # -- Pod-level security context for the MCP pods.
-  podSecurityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    fsGroup: 1000
-    seccompProfile:
-      type: RuntimeDefault
-  # -- Container-level security context for the MCP container.
-  securityContext:
-    allowPrivilegeEscalation: false
-    readOnlyRootFilesystem: true
-    capabilities:
-      drop:
-        - ALL
-  # -- Resource requests and limits for the MCP container.
-  resources:
-    requests:
-      cpu: 50m
-      memory: 128Mi
-    limits:
-      cpu: "1"
-      memory: 512Mi
-  # -- Liveness probe. The streamable-HTTP endpoint speaks the MCP protocol (not
-  # plain GET), so a TCP check is used rather than an HTTP one.
-  livenessProbe:
-    tcpSocket:
-      port: mcp
-    initialDelaySeconds: 10
-    periodSeconds: 30
-    timeoutSeconds: 5
-    failureThreshold: 3
-  # -- Readiness probe (TCP, as above).
-  readinessProbe:
-    tcpSocket:
-      port: mcp
-    initialDelaySeconds: 5
-    periodSeconds: 10
-    timeoutSeconds: 5
-    failureThreshold: 3
-  # -- Node selector for MCP pods.
-  nodeSelector: {}
-  # -- Tolerations for MCP pods.
-  tolerations: []
-  # -- Affinity rules for MCP pods.
-  affinity: {}
-  service:
-    # -- Service type for the MCP server.
-    type: ClusterIP
-    # -- Service port exposing the MCP server.
-    port: 80
 
 service:
   # -- Service type for the API.

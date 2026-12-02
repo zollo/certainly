@@ -19,9 +19,7 @@ Reach the API:
   {{- range .paths }}
     {{ $scheme }}://{{ .host }}{{ .path }}
   {{- end }}
-  {{- if $.Values.mcp.enabled }}
-    {{ $scheme }}://{{ .host }}{{ $.Values.mcp.path }}   (MCP endpoint)
-  {{- end }}
+    {{ $scheme }}://{{ .host }}/mcp   (MCP endpoint, served by the API)
   {{- end }}
 {{- else if eq .Values.service.type "ClusterIP" }}
   The Service is ClusterIP. Port-forward to reach it locally:

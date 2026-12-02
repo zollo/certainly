@@ -249,11 +249,9 @@ def submit_scan_request(
 ) -> JobResult:
     """Validate a scan request and enqueue it.
 
-    This is the single entry point shared by every front end (the HTTP API and
-    the MCP server) so they apply identical validation and queueing behaviour.
-    Raises :class:`InvalidScanRequest`, :class:`SharingDisabledError`, or
-    :class:`QueueUnavailableError`; the caller maps these to its own error
-    surface (HTTP status codes, MCP tool errors, ...).
+    The single entry point for ``POST /api/scan`` (the MCP ``scan`` tool runs
+    that route). Raises :class:`InvalidScanRequest`, :class:`SharingDisabledError`,
+    or :class:`QueueUnavailableError`, which the route maps to 422, 403 and 503.
     """
     settings = settings or get_settings()
     cleaned = [t.strip() for t in targets if t and t.strip()]

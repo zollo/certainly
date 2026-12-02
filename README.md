@@ -222,20 +222,21 @@ can open until it expires.
 
 ### MCP server
 
-The same operations are available over the [Model Context Protocol](https://modelcontextprotocol.io),
-so an MCP client (an LLM agent, an IDE, …) can drive scans directly. The MCP
-tools (`health`, `version`, `get_config`, `scan`, `get_job`, `get_job_status`,
-`get_share`) wrap the same underlying logic as the REST API. Run it from the
-same image/package:
+The same operations are available over the [Model Context Protocol](https://modelcontextprotocol.io)
+at **`/mcp`** on the API (streamable HTTP, no key needed, like the REST API), so an MCP
+client (an LLM agent, an IDE, …) can drive scans directly. The tools are generated from
+the OpenAPI schema, one per operation (`version`, `get_config`, `scan`, `get_job`,
+`get_job_status`, `get_share`), and run the real REST routes. The published tool list is
+[`docs/mcp-tools.json`](docs/mcp-tools.json), next to the spec,
+[`docs/openapi.json`](docs/openapi.json).
 
-```bash
-python -m certainly.mcp_server                       # stdio (default)
-CERTAINLY_MCP_TRANSPORT=streamable-http \
-  python -m certainly.mcp_server                     # HTTP, on :8900/mcp
+```json
+{ "mcpServers": { "certainly": { "type": "http", "url": "https://certainly.zollo.net/mcp" } } }
 ```
 
 `scan` returns a job id; poll `get_job_status` until `finished`, then read
-`get_job`. Set `CERTAINLY_PUBLIC_BASE_URL` so the returned links are absolute.
+`get_job`. Set `CERTAINLY_PUBLIC_BASE_URL` so the returned links point at your
+deployment.
 
 ## Scoring
 
@@ -306,7 +307,7 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
 - **`certainly/jobs.py`** — job lifecycle, queueing, and caching.
 - **`certainly/main.py`** — FastAPI app (API + static UI).
 - **`certainly/worker.py`** — RQ worker entrypoint.
-- **`certainly/mcp_server.py`** — MCP server; tools mirror the REST API.
+- **`certainly/mcp_server.py`** — MCP server at `/mcp`, generated from the OpenAPI schema.
 
 ## Development
 

@@ -1,10 +1,9 @@
-"""Response/presentation shaping shared by the API and the MCP server.
+"""Response/presentation shaping for the API (and so the MCP tools generated from it).
 
 These helpers turn internal objects (``JobResult``, ``Settings``) into the
-outward-facing shapes both front ends return, so the HTTP API (``main.py``) and
-the MCP server (``mcp_server.py``) stay in lockstep. They live here, above the
-job/queue and settings layers, so those lower layers don't depend on web-facing
-shapes or API route paths.
+outward-facing shapes ``main.py`` returns. They live here, above the job/queue and
+settings layers, so those lower layers don't depend on web-facing shapes or API
+route paths.
 """
 from __future__ import annotations
 
@@ -33,7 +32,7 @@ def build_submit_response(job: JobResult, base_url: str = "") -> SubmitResponse:
 
 
 def job_status_view(job: JobResult) -> dict:
-    """Return the lightweight polling view of a job (shared by API and MCP)."""
+    """Return the lightweight polling view of a job."""
     total = len(job.targets)
     completed = len(job.results) if job.status == JobStatus.FINISHED else 0
     return {
@@ -47,11 +46,7 @@ def job_status_view(job: JobResult) -> dict:
 
 
 def public_config(settings: Settings) -> dict:
-    """Non-sensitive configuration the UI (and MCP clients) may read.
-
-    Shared by ``GET /api/config`` and the MCP ``get_config`` tool so the two
-    front ends never drift.
-    """
+    """Non-sensitive configuration the UI (and MCP clients) may read: ``GET /api/config``."""
     return {
         "max_targets_per_request": settings.max_targets_per_request,
         "cache_ttl_seconds": settings.cache_ttl_seconds,
