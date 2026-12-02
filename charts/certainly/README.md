@@ -82,6 +82,7 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `mcp.replicaCount` | `1` | MCP replicas (transport runs stateless). |
 | `mcp.path` | `/mcp` | MCP endpoint path (also the ingress route). |
 | `mcp.port` | `8900` | MCP container/listen port. |
+| `mcp.statelessHttp` | `true` | Run the streamable-HTTP transport statelessly (no per-session state between requests), so MCP replicas scale horizontally. |
 | `mcp.service.port` | `80` | MCP Service port. |
 | `service.type` | `ClusterIP` | API Service type. |
 | `service.port` | `80` | API Service port. |
