@@ -51,11 +51,8 @@ install_observability(app, service="certainly")
 
 @app.middleware("http")
 async def metrics_stay_in_cluster(request: Request, call_next):
-    """Hide /metrics from anything that came through a proxy (the ingress, nginx).
-
-    The ingress sends every path to this app, and the API is public; Prometheus
-    scrapes the pod directly, without forwarding headers.
-    """
+    """The ingress sends every path to this app, and the API is public; Prometheus
+    scrapes the pod directly, without forwarding headers."""
     if request.url.path == "/metrics" and any(
         h in request.headers for h in ("x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded")
     ):

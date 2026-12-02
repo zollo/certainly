@@ -42,7 +42,6 @@ until status is "finished", then read the full results with get_job. get_config
 gives the per-request target limit. These tools are the REST API's operations.
 """
 
-# Operations that are not exposed as tools, and why. Everything else is.
 EXCLUDED: dict[str, str] = {
     "health": "Infrastructure probe.",
 }

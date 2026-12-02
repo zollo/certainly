@@ -216,19 +216,21 @@ def test_metrics_stay_in_cluster(server):
     assert proxied.status_code == 404
 
 
-def test_published_docs_are_current(tmp_path):
-    """docs/openapi.json and docs/mcp-tools.json match the code (`make openapi`)."""
+def test_published_docs_are_current(tmp_path, monkeypatch):
+    """docs/openapi.json and docs/mcp-tools.json match the code, written through the
+    same `python -m certainly.openapi_export` command line the docs give."""
+    import sys
     from pathlib import Path
 
-    from zollo_platform.openapi_export import export
-
-    from certainly import __version__
-    from certainly.main import app, mcp
+    from certainly import __version__, openapi_export
 
     docs = Path(__file__).resolve().parent.parent / "docs"
     # The package version, whatever CERTAINLY_VERSION the environment carries.
-    export(app, tmp_path / "openapi.json", mcp=mcp, mcp_tools=tmp_path / "mcp-tools.json",
-           version=__version__)
+    monkeypatch.setattr(sys, "argv", [
+        "certainly.openapi_export", str(tmp_path / "openapi.json"),
+        "--mcp-tools", str(tmp_path / "mcp-tools.json"), "--version", __version__,
+    ])
+    openapi_export.main()
     for name in ("openapi.json", "mcp-tools.json"):
         assert (docs / name).read_text() == (tmp_path / name).read_text(), (
             f"docs/{name} is stale: run `python -m certainly.openapi_export docs/openapi.json "
