@@ -134,12 +134,23 @@ class Settings(BaseSettings):
     job_timeout_seconds: int = Field(
         default=300,
         ge=30,
-        description="Maximum wall-clock time for a single scan job.",
+        description=(
+            "Maximum wall-clock time for a single scan job; a job over it is "
+            "marked failed."
+        ),
+    )
+    worker_concurrency: int = Field(
+        default=1,
+        ge=1,
+        description=(
+            "Scan jobs one worker process runs at once (Celery --concurrency). "
+            "Each job already scans its hosts in parallel; scale workers out instead."
+        ),
     )
     use_inline_worker: bool = Field(
         default=False,
         description=(
-            "Run jobs synchronously in-process instead of on an RQ worker. "
+            "Run jobs synchronously in-process instead of on a Celery worker. "
             "Handy for local development and tests without a worker container."
         ),
     )

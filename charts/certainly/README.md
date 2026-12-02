@@ -6,7 +6,7 @@ analyzer, to Kubernetes.
 The chart deploys three workloads, mirroring the Docker Compose topology:
 
 - **api** — the FastAPI app serving the web UI and REST API (`uvicorn`).
-- **worker** — one or more RQ workers executing scan jobs.
+- **worker** — one or more Celery workers executing scan jobs.
 - **redis** — job queue and result cache (bundled by default; use an external
   Redis in production by setting `redis.enabled=false`).
 

@@ -2,8 +2,8 @@
 
 A submitted scan becomes a *job* with a unique id. Jobs are executed either:
 
-* on an RQ worker (default, production) — the API enqueues work and returns
-  immediately with a job id; or
+* on a Celery worker (default, production) — the API publishes the
+  ``certainly.scan`` task and returns immediately with a job id; or
 * inline / synchronously (``CERTAINLY_USE_INLINE_WORKER=true``) — handy for
   local development and tests without a separate worker process.
 
@@ -74,17 +74,6 @@ def get_redis(settings: Settings):
         return client
     except Exception:
         return None
-
-
-def get_queue(settings: Settings, redis_client):
-    """Return an RQ queue bound to ``redis_client`` (bytes responses)."""
-    from redis import Redis
-    from rq import Queue
-
-    # RQ needs a connection that returns bytes, not decoded strings.
-    conn = Redis.from_url(settings.redis_url)
-    return Queue("certainly", connection=conn,
-                 default_timeout=settings.job_timeout_seconds)
 
 
 # --------------------------------------------------------------------------- #
@@ -229,14 +218,19 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
             "in-process."
         )
 
-    queue = get_queue(settings, redis_client)
-    queue.enqueue(
-        "certainly.jobs.execute_job",
-        job.job_id,
-        targets,
-        bypass_cache,
-        job_timeout=settings.job_timeout_seconds,
-    )
+    from .celery_app import scan
+
+    try:
+        # retry=False: a dead broker should answer 503 now, not hang the request.
+        scan.apply_async((job.job_id, targets, bypass_cache), retry=False)
+    except Exception as exc:
+        job.status = JobStatus.FAILED
+        job.error = "Job queue is unavailable."
+        job.finished_at = datetime.now(timezone.utc)
+        store.save(job)
+        raise QueueUnavailableError(
+            "Job queue is unavailable (cannot publish to Redis)."
+        ) from exc
     return job
 
 
@@ -278,13 +272,30 @@ def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[Jo
     return _share_store_for(settings).get(share_id)
 
 
+# How long past the job timeout a RUNNING job is reported failed: past the Celery
+# hard limit, so its worker was killed or lost and nothing will update it.
+_STALE_GRACE_SECONDS = 60
+
+
 def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
     settings = settings or get_settings()
-    return _store_for(settings).get(job_id)
+    store = _store_for(settings)
+    job = store.get(job_id)
+    if job is not None and job.status == JobStatus.RUNNING and job.started_at is not None:
+        deadline = job.started_at + timedelta(
+            seconds=settings.job_timeout_seconds + _STALE_GRACE_SECONDS
+        )
+        now = datetime.now(timezone.utc)
+        if now > deadline:
+            job.status = JobStatus.FAILED
+            job.error = "The scan did not finish in time (timed out, or its worker stopped)."
+            job.finished_at = deadline
+            store.save(job)
+    return job
 
 
 def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
-    """Run a scan job. This is the function executed on the RQ worker.
+    """Run a scan job. This is what the Celery worker runs.
 
     It reconstructs its dependencies from configuration so it is safe to call
     in a fresh worker process.
@@ -305,9 +316,9 @@ def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
         results = _scan_with_cache(targets, bypass_cache, settings, cache)
         job.results = results
         job.status = JobStatus.FINISHED
-    except Exception as exc:  # pragma: no cover - defensive
+    except Exception as exc:  # includes Celery's SoftTimeLimitExceeded
         job.status = JobStatus.FAILED
-        job.error = str(exc)
+        job.error = str(exc) or type(exc).__name__
     finally:
         job.finished_at = datetime.now(timezone.utc)
         store.save(job)

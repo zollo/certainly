@@ -75,7 +75,7 @@ it yourself with `docker compose up`, or see a live instance at
 
 ## Self-hosting
 
-Certainly is a FastAPI app (web UI + REST API), one or more RQ workers that run
+Certainly is a FastAPI app (web UI + REST API), one or more Celery workers that run
 the scans, and Redis for the job queue and result cache. Images are published to
 GHCR as `ghcr.io/zollo/certainly` for every release.
 
@@ -289,12 +289,12 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
  Browser  │   Web UI     │ ──────────────────▶ │  FastAPI     │
  / client │ (static JS)  │ ◀────────────────── │  API         │
           └──────────────┘   job_id + polling  └──────┬───────┘
-                                                       │ enqueue
+                                                       │ publish
                                                        ▼
                                                  ┌───────────┐
                                                  │   Redis   │  queue + cache
                                                  └─────┬─────┘
-                                                       │ dequeue
+                                                       │ consume
                                                        ▼
                                                  ┌───────────┐  parallel per-host
                                                  │  Worker   │  + per-probe scans
@@ -306,7 +306,8 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
   scoring (`scoring.py`), orchestrated by `analyzer.py`.
 - **`certainly/jobs.py`** — job lifecycle, queueing, and caching.
 - **`certainly/main.py`** — FastAPI app (API + static UI).
-- **`certainly/worker.py`** — RQ worker entrypoint.
+- **`certainly/celery_app.py`** — the Celery app and its `certainly.scan` task.
+- **`certainly/worker.py`** — Celery worker entrypoint.
 - **`certainly/mcp_server.py`** — MCP server at `/mcp`, generated from the OpenAPI schema.
 
 ## Development
@@ -337,5 +338,5 @@ was seeded at `v1.0.0`.
 
 [MIT](LICENSE). Scores are informational and provided without warranty.
 
-**Stack:** FastAPI · RQ · Redis · vanilla JS + CSS · Docker Compose · Helm ·
+**Stack:** FastAPI · Celery · Redis · vanilla JS + CSS · Docker Compose · Helm ·
 Argo CD

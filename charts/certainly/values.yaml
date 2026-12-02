@@ -137,6 +137,12 @@ worker:
   enabled: true
   # -- Number of worker replicas (ignored when autoscaling is enabled).
   replicaCount: 1
+  # -- Scan jobs each worker pod runs at once (Celery --concurrency).
+  concurrency: 1
+  # -- Optional liveness probe. None by default: a worker that loses Redis reconnects by
+  # itself, and a broker-based check (`celery -A certainly.celery_app inspect ping -d
+  # celery@$HOSTNAME`) would restart every worker, mid-scan, during a Redis blip.
+  livenessProbe: {}
   # -- Extra pod annotations for the worker deployment.
   podAnnotations: {}
   # -- Pod-level security context for the worker pods.

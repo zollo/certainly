@@ -3,7 +3,7 @@
 # Three services:
 #   * redis  — job queue + result cache
 #   * api    — FastAPI app serving the web UI and the REST API
-#   * worker — RQ worker(s) executing scan jobs
+#   * worker — Celery worker(s) executing scan jobs
 #
 # All configuration is via environment variables (see .env.example). Copy
 # .env.example to .env to customize, or set variables in your orchestrator.
@@ -37,6 +37,13 @@ services:
     build: .
     restart: unless-stopped
     command: ["python", "-m", "certainly.worker"]
+    # The worker is healthy when it answers a Celery ping over Redis.
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A certainly.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 20s
     environment:
       CERTAINLY_REDIS_URL: redis://redis:6379/0
     env_file:

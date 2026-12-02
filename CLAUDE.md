@@ -14,7 +14,7 @@ pip install -r requirements.txt -e ".[dev]"
 pytest -q                                   # no Redis or network needed: the scanner is stubbed
 pytest tests/test_scoring.py
 uvicorn certainly.main:app --reload         # API + UI on :8000
-python -m certainly.worker                  # RQ worker (needs CERTAINLY_REDIS_URL)
+python -m certainly.worker                  # Celery worker (needs CERTAINLY_REDIS_URL)
 docker compose up --build                   # redis + api + worker
 ```
 
@@ -29,14 +29,22 @@ shared behaviour there and bump the wheel version here.
 
 **One package, one image** (`certainly/`, `Dockerfile`): the same image is the API/web process
 (`uvicorn certainly.main:app`) or a worker (`python -m certainly.worker`), chosen by the command.
-Redis is the RQ job queue, the result cache and the share store; there is no database.
+Redis is the Celery broker, the result cache and the share store; there is no database.
 
+- `celery_app.py`: the Celery app (queue `certainly`, JSON, no result backend, no beat) and
+  its one task `certainly.scan`, which calls `jobs.execute_job`. Soft/hard time limits come
+  from `CERTAINLY_JOB_TIMEOUT_SECONDS` (a timed-out job is marked failed);
+  `CERTAINLY_WORKER_CONCURRENCY` is `--concurrency`. Early ack: a job whose worker dies is
+  not retried; `jobs.get_job` reports a RUNNING job failed once it is past the timeout + 60 s.
+  Compose health: `celery -A certainly.celery_app inspect ping -d celery@$HOSTNAME` (no k8s
+  liveness probe by default: a Redis blip would restart every worker mid-scan).
 - `main.py`: FastAPI app. `/api/health`, `/api/version`, `/api/config`, `POST /api/scan` (returns
   a job id), `GET /api/jobs/{id}` and `/status`, `GET /api/shares/{id}`; serves the static UI at
   `/` and `/s/{share_id}`. Interactive docs at `/docs`.
 - `jobs.py`: job lifecycle. Jobs and shares are JSON in Redis (`certainly:job:`,
   `certainly:share:`), with an in-memory fallback when Redis isn't configured. If Redis is down
-  in queue mode the API returns 503 (`QueueUnavailableError`) rather than scanning inline.
+  in queue mode (or publishing fails) the API returns 503 (`QueueUnavailableError`) rather than
+  scanning inline.
 - `cache.py`: per `host:port` result cache in Redis (`CERTAINLY_CACHE_TTL_SECONDS`); a no-op
   without Redis.
 - `scanner/`: `analyzer.py` (parse targets, run hosts concurrently), `tls.py` (protocol and
