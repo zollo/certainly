@@ -34,8 +34,10 @@ Redis is the Celery broker, the result cache and the share store; there is no da
 - `celery_app.py`: the Celery app (queue `certainly`, JSON, no result backend, no beat) and
   its one task `certainly.scan`, which calls `jobs.execute_job`. Soft/hard time limits come
   from `CERTAINLY_JOB_TIMEOUT_SECONDS` (a timed-out job is marked failed);
-  `CERTAINLY_WORKER_CONCURRENCY` is `--concurrency`. Liveness: `celery -A
-  certainly.celery_app inspect ping -d celery@$HOSTNAME`.
+  `CERTAINLY_WORKER_CONCURRENCY` is `--concurrency`. Early ack: a job whose worker dies is
+  not retried; `jobs.get_job` reports a RUNNING job failed once it is past the timeout + 60 s.
+  Compose health: `celery -A certainly.celery_app inspect ping -d celery@$HOSTNAME` (no k8s
+  liveness probe by default: a Redis blip would restart every worker mid-scan).
 - `main.py`: FastAPI app. `/api/health`, `/api/version`, `/api/config`, `POST /api/scan` (returns
   a job id), `GET /api/jobs/{id}` and `/status`, `GET /api/shares/{id}`; serves the static UI at
   `/` and `/s/{share_id}`. Interactive docs at `/docs`.

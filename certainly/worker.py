@@ -2,7 +2,7 @@
 
 Run with ``python -m certainly.worker``. The worker consumes scan jobs from the
 ``certainly`` queue and runs them via :func:`certainly.jobs.execute_job`, up to
-``CERTAINLY_WORKER_CONCURRENCY`` at a time. Liveness:
+``CERTAINLY_WORKER_CONCURRENCY`` at a time. Health check:
 ``celery -A certainly.celery_app inspect ping -d celery@$HOSTNAME``.
 """
 from __future__ import annotations

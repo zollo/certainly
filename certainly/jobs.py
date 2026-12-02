@@ -224,6 +224,10 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
         # retry=False: a dead broker should answer 503 now, not hang the request.
         scan.apply_async((job.job_id, targets, bypass_cache), retry=False)
     except Exception as exc:
+        job.status = JobStatus.FAILED
+        job.error = "Job queue is unavailable."
+        job.finished_at = datetime.now(timezone.utc)
+        store.save(job)
         raise QueueUnavailableError(
             "Job queue is unavailable (cannot publish to Redis)."
         ) from exc
@@ -268,9 +272,24 @@ def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[Jo
     return _share_store_for(settings).get(share_id)
 
 
+# How long past the job timeout a RUNNING job is reported failed: past the Celery
+# hard limit, so its worker was killed or lost and nothing will update it.
+_STALE_GRACE_SECONDS = 60
+
+
 def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
     settings = settings or get_settings()
-    return _store_for(settings).get(job_id)
+    job = _store_for(settings).get(job_id)
+    if job is not None and job.status == JobStatus.RUNNING and job.started_at is not None:
+        deadline = job.started_at + timedelta(
+            seconds=settings.job_timeout_seconds + _STALE_GRACE_SECONDS
+        )
+        now = datetime.now(timezone.utc)
+        if now > deadline:
+            job.status = JobStatus.FAILED
+            job.error = "The scan did not finish in time (timed out, or its worker stopped)."
+            job.finished_at = deadline
+    return job
 
 
 def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:

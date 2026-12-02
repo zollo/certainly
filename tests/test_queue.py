@@ -1,5 +1,5 @@
 """The Celery queue path: publishing, a dead broker, and job failures."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
@@ -80,3 +80,37 @@ def test_task_limits_follow_job_timeout():
     timeout = celery_app._settings.job_timeout_seconds
     assert celery_app.celery_app.conf.task_soft_time_limit == timeout
     assert celery_app.celery_app.conf.task_time_limit == timeout + 30
+
+
+def test_publish_failure_marks_the_job_failed(monkeypatch):
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: object())
+    saved: list[JobResult] = []
+    monkeypatch.setattr(jobs.JobStore, "save", lambda self, job: saved.append(job.model_copy()))
+
+    def broker_down(args, **kwargs):
+        raise ConnectionRefusedError("broker down")
+
+    monkeypatch.setattr(celery_app.scan, "apply_async", broker_down)
+    with pytest.raises(jobs.QueueUnavailableError):
+        jobs.submit_scan_request(["example.com"], settings=_settings())
+    assert saved[-1].status == JobStatus.FAILED
+
+
+def _running(job_id: str, started_seconds_ago: int) -> None:
+    now = datetime.now(timezone.utc)
+    jobs.JobStore(None, 60).save(JobResult(
+        job_id=job_id, status=JobStatus.RUNNING, submitted_at=now,
+        started_at=now - timedelta(seconds=started_seconds_ago), targets=["example.com"],
+    ))
+
+
+def test_job_lost_past_the_timeout_reads_as_failed(monkeypatch):
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: None)
+    settings = _settings(job_timeout_seconds=60)
+    _running("lost", started_seconds_ago=60 + jobs._STALE_GRACE_SECONDS + 5)
+    _running("busy", started_seconds_ago=30)
+
+    lost = jobs.get_job("lost", settings=settings)
+    assert lost.status == JobStatus.FAILED
+    assert lost.error and lost.finished_at is not None
+    assert jobs.get_job("busy", settings=settings).status == JobStatus.RUNNING
