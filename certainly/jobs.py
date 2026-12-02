@@ -279,7 +279,8 @@ _STALE_GRACE_SECONDS = 60
 
 def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
     settings = settings or get_settings()
-    job = _store_for(settings).get(job_id)
+    store = _store_for(settings)
+    job = store.get(job_id)
     if job is not None and job.status == JobStatus.RUNNING and job.started_at is not None:
         deadline = job.started_at + timedelta(
             seconds=settings.job_timeout_seconds + _STALE_GRACE_SECONDS
@@ -289,6 +290,7 @@ def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobRes
             job.status = JobStatus.FAILED
             job.error = "The scan did not finish in time (timed out, or its worker stopped)."
             job.finished_at = deadline
+            store.save(job)
     return job
 
 

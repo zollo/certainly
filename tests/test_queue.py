@@ -114,3 +114,5 @@ def test_job_lost_past_the_timeout_reads_as_failed(monkeypatch):
     assert lost.status == JobStatus.FAILED
     assert lost.error and lost.finished_at is not None
     assert jobs.get_job("busy", settings=settings).status == JobStatus.RUNNING
+    # Saved, so every reader (and a later status poll) sees the same answer.
+    assert jobs.JobStore(None, 60).get("lost").status == JobStatus.FAILED
