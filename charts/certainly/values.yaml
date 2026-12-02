@@ -137,6 +137,19 @@ worker:
   enabled: true
   # -- Number of worker replicas (ignored when autoscaling is enabled).
   replicaCount: 1
+  # -- Scan jobs each worker pod runs at once (Celery --concurrency).
+  concurrency: 1
+  # -- Liveness probe: the Celery worker answers a ping over Redis.
+  livenessProbe:
+    exec:
+      command:
+        - sh
+        - -c
+        - celery -A certainly.celery_app inspect ping -d "celery@$HOSTNAME" --timeout 10
+    initialDelaySeconds: 30
+    periodSeconds: 60
+    timeoutSeconds: 20
+    failureThreshold: 3
   # -- Extra pod annotations for the worker deployment.
   podAnnotations: {}
   # -- Pod-level security context for the worker pods.

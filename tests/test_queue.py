@@ -1,0 +1,82 @@
+"""The Celery queue path: publishing, a dead broker, and job failures."""
+from datetime import datetime, timezone
+
+import pytest
+from celery.exceptions import SoftTimeLimitExceeded
+
+from certainly import celery_app, jobs
+from certainly.config import Settings
+from certainly.models import JobResult, JobStatus
+
+
+@pytest.fixture
+def queued(monkeypatch):
+    """Queue mode with a reachable (fake) Redis; captures published tasks."""
+    sent: list[tuple] = []
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: None)
+    monkeypatch.setattr(
+        celery_app.scan, "apply_async",
+        lambda args, **kwargs: sent.append((args, kwargs)),
+    )
+    return sent
+
+
+def _settings(**overrides) -> Settings:
+    return Settings(use_inline_worker=False, **overrides)
+
+
+def test_scan_is_published_to_celery(queued, monkeypatch):
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: object())
+    job = jobs.submit_scan_request(["example.com"], settings=_settings())
+
+    assert job.status == JobStatus.QUEUED
+    assert queued == [((job.job_id, ["example.com"], False), {"retry": False})]
+
+
+def test_no_redis_is_queue_unavailable(queued):
+    with pytest.raises(jobs.QueueUnavailableError):
+        jobs.submit_scan_request(["example.com"], settings=_settings())
+    assert queued == []
+
+
+def test_publish_failure_is_queue_unavailable(monkeypatch):
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: object())
+
+    def broker_down(args, **kwargs):
+        raise ConnectionRefusedError("broker down")
+
+    monkeypatch.setattr(celery_app.scan, "apply_async", broker_down)
+    with pytest.raises(jobs.QueueUnavailableError):
+        jobs.submit_scan_request(["example.com"], settings=_settings())
+
+
+def test_task_runs_execute_job(monkeypatch):
+    calls = []
+    monkeypatch.setattr(jobs, "execute_job", lambda *args: calls.append(args))
+    celery_app.scan.run("abc", ["example.com"], True)
+    assert calls == [("abc", ["example.com"], True)]
+
+
+def test_timed_out_job_is_marked_failed(monkeypatch):
+    def too_slow(*args, **kwargs):
+        raise SoftTimeLimitExceeded()
+
+    monkeypatch.setattr(jobs, "analyze_targets", too_slow)
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: None)
+    jobs.JobStore(None, 60).save(JobResult(
+        job_id="slow", status=JobStatus.QUEUED,
+        submitted_at=datetime.now(timezone.utc), targets=["example.com"],
+    ))
+
+    jobs.execute_job("slow", ["example.com"], bypass_cache=True)
+
+    job = jobs.get_job("slow")
+    assert job.status == JobStatus.FAILED
+    assert job.error
+    assert job.finished_at is not None
+
+
+def test_task_limits_follow_job_timeout():
+    timeout = celery_app._settings.job_timeout_seconds
+    assert celery_app.celery_app.conf.task_soft_time_limit == timeout
+    assert celery_app.celery_app.conf.task_time_limit == timeout + 30

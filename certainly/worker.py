@@ -1,26 +1,26 @@
-"""RQ worker entrypoint.
+"""Celery worker entrypoint.
 
-Run with ``python -m certainly.worker``. The worker consumes scan jobs from
-the ``certainly`` queue and executes them via :func:`certainly.jobs.execute_job`.
+Run with ``python -m certainly.worker``. The worker consumes scan jobs from the
+``certainly`` queue and runs them via :func:`certainly.jobs.execute_job`, up to
+``CERTAINLY_WORKER_CONCURRENCY`` at a time. Liveness:
+``celery -A certainly.celery_app inspect ping -d celery@$HOSTNAME``.
 """
 from __future__ import annotations
 
 import sys
 
-from redis import Redis
-from rq import Queue, Worker
-
+from .celery_app import QUEUE, celery_app
 from .config import get_settings
 
 
 def main() -> int:
     settings = get_settings()
-    connection = Redis.from_url(settings.redis_url)
-    queue = Queue("certainly", connection=connection,
-                  default_timeout=settings.job_timeout_seconds)
-    worker = Worker([queue], connection=connection)
-    print(f"[certainly] worker listening on '{queue.name}' via {settings.redis_url}")
-    worker.work(with_scheduler=True)
+    celery_app.worker_main([
+        "worker",
+        f"--queues={QUEUE}",
+        f"--concurrency={settings.worker_concurrency}",
+        "--loglevel=INFO",
+    ])
     return 0
 
 

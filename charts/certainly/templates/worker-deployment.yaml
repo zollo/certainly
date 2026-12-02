@@ -46,6 +46,10 @@ spec:
             - secretRef:
                 name: {{ include "certainly.secretName" . }}
             {{- end }}
+          {{- with .Values.worker.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.worker.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
