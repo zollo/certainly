@@ -75,6 +75,10 @@ existingSecret: ""
 api:
   # -- Number of API replicas (ignored when autoscaling is enabled).
   replicaCount: 1
+  # -- Addresses or CIDRs of the proxies in front (the ingress controller's pods), e.g.
+  # the cluster pod CIDR "10.42.0.0/16" on k3s. Their X-Forwarded-Proto/-For are trusted,
+  # so the scan links in API responses use https. Empty trusts only 127.0.0.1.
+  forwardedAllowIps: ""
   # -- Extra pod annotations for the API deployment.
   podAnnotations: {}
   # -- Pod-level security context for the API pods.
