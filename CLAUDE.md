@@ -48,11 +48,15 @@ Redis is the RQ job queue, the result cache and the share store; there is no dat
   `app.openapi()`** by `zollo_platform.mcp` (one per `operationId`, run in-process through the
   real route), so a new route is a new tool: give it an `operation_id` and a docstring (the
   tool description). `EXCLUDED` lists operations that aren't tools, with the reason. It is a
-  public server (`resolve_user=None`): the API has no accounts. Tool calls have no public
-  origin, so links in their results come from `CERTAINLY_PUBLIC_BASE_URL`.
+  public server (`resolve_user=None`): the API has no accounts. Tool calls run with the
+  internal origin `MCP_INTERNAL_HOST`, so `create_scan` roots their links at
+  `CERTAINLY_PUBLIC_BASE_URL` (root-relative when unset); REST callers get their own origin.
+  `/metrics` (zollo-platform) answers 404 to proxied requests, since the ingress routes every
+  path here; Prometheus scrapes the pod directly.
 - `openapi_export.py`: writes `docs/openapi.json` and `docs/mcp-tools.json`, the published
   contract (`python -m certainly.openapi_export docs/openapi.json --mcp-tools
-  docs/mcp-tools.json`); `tests/test_mcp.py` fails when they are stale.
+  docs/mcp-tools.json --version 1.0.0`, the package `__version__`); `tests/test_mcp.py` fails
+  when they are stale.
 - `presenters.py`: outward-facing response/presentation shaping for `main.py`, kept above the
   job/queue and settings layers so those don't depend on web-facing shapes.
 - `config.py`: `pydantic-settings`, `CERTAINLY_` prefix, every field documented with

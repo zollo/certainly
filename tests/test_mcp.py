@@ -38,10 +38,13 @@ def _stub_scanner(monkeypatch):
 
 
 @pytest.fixture
-def server():
-    get_settings.cache_clear()
-    from certainly.main import app
-    with TestClient(app) as client:
+def server(monkeypatch):
+    # main.settings is read once at import: tests that need other values patch it.
+    from certainly import main
+
+    monkeypatch.setattr(main.settings, "max_targets_per_request", 3)
+    monkeypatch.setattr(main.settings, "public_base_url", "")
+    with TestClient(main.app) as client:
         yield client
 
 
@@ -107,7 +110,8 @@ def test_scan_end_to_end(server):
     body = call(server, "scan", {"targets": ["example.com", "test.com"]})
     job_id = body["job_id"]
     assert body["status"] in {"queued", "finished"}
-    assert body["result_url"].endswith(f"/api/jobs/{job_id}")
+    # No public URL configured: root-relative links, never the internal origin.
+    assert body["result_url"] == f"/api/jobs/{job_id}"
 
     job = call(server, "get_job", {"job_id": job_id})
     assert job["status"] == "finished"
@@ -201,6 +205,15 @@ def test_public_base_url_builds_absolute_links(server, monkeypatch):
     body = call(server, "scan", {"targets": ["example.com"]})
     assert body["result_url"].startswith("https://certainly.example/api/jobs/")
     assert body["status_url"].startswith("https://certainly.example/api/jobs/")
+    # REST callers keep their own origin.
+    rest = server.post("/api/scan", json={"targets": ["example.com"]}).json()
+    assert rest["result_url"].startswith("http://testserver/api/jobs/")
+
+
+def test_metrics_stay_in_cluster(server):
+    assert server.get("/metrics").status_code == 200
+    proxied = server.get("/metrics", headers={"X-Forwarded-For": "203.0.113.9"})
+    assert proxied.status_code == 404
 
 
 def test_published_docs_are_current(tmp_path):
@@ -209,12 +222,15 @@ def test_published_docs_are_current(tmp_path):
 
     from zollo_platform.openapi_export import export
 
+    from certainly import __version__
     from certainly.main import app, mcp
 
     docs = Path(__file__).resolve().parent.parent / "docs"
-    export(app, tmp_path / "openapi.json", mcp=mcp, mcp_tools=tmp_path / "mcp-tools.json")
+    # The package version, whatever CERTAINLY_VERSION the environment carries.
+    export(app, tmp_path / "openapi.json", mcp=mcp, mcp_tools=tmp_path / "mcp-tools.json",
+           version=__version__)
     for name in ("openapi.json", "mcp-tools.json"):
         assert (docs / name).read_text() == (tmp_path / name).read_text(), (
             f"docs/{name} is stale: run `python -m certainly.openapi_export docs/openapi.json "
-            "--mcp-tools docs/mcp-tools.json`"
+            f"--mcp-tools docs/mcp-tools.json --version {__version__}`"
         )

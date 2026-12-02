@@ -53,9 +53,9 @@ config:
   # Run jobs in-process instead of on a worker. Leave false in Kubernetes.
   useInlineWorker: false
   # Absolute base URL this deployment is reached at (e.g. https://certainly.zollo.net).
-  # Roots status/result/share links. Set it when MCP clients use /mcp (served by
-  # the API; tool calls run in-process, with no public origin). "" uses the
-  # request's origin.
+  # Roots status/result/share links in MCP tool results (/mcp is served by the
+  # API; tool calls run in-process, with no public origin). "" gives root-relative
+  # paths. REST responses always use the request's own origin.
   publicBaseUrl: ""
 
 # -- Additional plain environment variables for every workload. Rendered into

@@ -77,7 +77,7 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `worker.enabled` | `true` | Deploy the background worker. |
 | `worker.replicaCount` | `1` | Worker replicas (ignored when autoscaling). |
 | `worker.autoscaling.enabled` | `false` | Enable an HPA for the worker. |
-| `config.publicBaseUrl` | `""` | Absolute base URL for status/result/share links (set it for MCP clients). |
+| `config.publicBaseUrl` | `""` | Absolute base URL for the links in MCP tool results (root-relative when empty). |
 | `service.type` | `ClusterIP` | API Service type. |
 | `service.port` | `80` | API Service port. |
 | `ingress.enabled` | `false` | Create an Ingress for the API. |

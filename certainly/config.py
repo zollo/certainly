@@ -48,9 +48,9 @@ class Settings(BaseSettings):
         description=(
             "Absolute base URL this deployment is reached at, e.g. "
             "'https://certainly.zollo.net'. Used to build absolute status/result/"
-            "share links. Needed for MCP clients (their calls run in-process, with no "
-            "public origin to derive links from); when empty, the REST API uses the "
-            "request's origin and MCP results get internal links."
+            "share links in MCP tool results (tool calls run in-process, with no "
+            "public origin to derive links from). Empty gives them root-relative "
+            "paths. REST responses always use the request's own origin."
         ),
     )
 

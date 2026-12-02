@@ -20,9 +20,19 @@ from zollo_platform.mcp import MCP_PATH, OpenAPIMCP, tools_document
 
 from .version import get_build_info
 
-__all__ = ["EXCLUDED", "INSTRUCTIONS", "MCP_PATH", "SERVER_NAME", "create_mcp", "tools_document"]
+__all__ = [
+    "EXCLUDED",
+    "INSTRUCTIONS",
+    "MCP_INTERNAL_HOST",
+    "MCP_PATH",
+    "SERVER_NAME",
+    "create_mcp",
+    "tools_document",
+]
 
 SERVER_NAME = "certainly"
+# The origin of the in-process requests a tool call makes (zollo_platform.mcp).
+MCP_INTERNAL_HOST = f"{SERVER_NAME}.internal"
 
 INSTRUCTIONS = """\
 Certainly analyzes the SSL/TLS posture of one or more servers: their certificates,

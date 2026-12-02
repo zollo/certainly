@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from zollo_platform.observability import install_observability
 
@@ -22,7 +22,7 @@ from .jobs import (
     get_share,
     submit_scan_request,
 )
-from .mcp_server import create_mcp
+from .mcp_server import MCP_INTERNAL_HOST, create_mcp
 from .models import ScanRequest, SubmitResponse
 from .presenters import build_submit_response, job_status_view, public_config
 from .version import format_build_line, get_build_info
@@ -47,6 +47,20 @@ app = FastAPI(
 settings = get_settings()
 mcp = create_mcp(app)
 install_observability(app, service="certainly")
+
+
+@app.middleware("http")
+async def metrics_stay_in_cluster(request: Request, call_next):
+    """Hide /metrics from anything that came through a proxy (the ingress, nginx).
+
+    The ingress sends every path to this app, and the API is public; Prometheus
+    scrapes the pod directly, without forwarding headers.
+    """
+    if request.url.path == "/metrics" and any(
+        h in request.headers for h in ("x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded")
+    ):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return await call_next(request)
 
 app.add_middleware(
     CORSMiddleware,
@@ -100,9 +114,13 @@ def create_scan(request: ScanRequest, http_request: Request) -> SubmitResponse:
     except QueueUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
-    # Links are rooted at the configured public URL, else at this request's origin
-    # (MCP calls run in-process, so only the configured URL is right for them).
-    base = settings.public_base_url or str(http_request.base_url)
+    # Links are rooted at the caller's origin. An MCP tool call runs this route
+    # in-process, with an internal origin no client can reach, so its links use the
+    # configured public URL instead (root-relative when that is unset).
+    if http_request.url.hostname == MCP_INTERNAL_HOST:
+        base = settings.public_base_url
+    else:
+        base = str(http_request.base_url)
     return build_submit_response(job, base)
 
 
