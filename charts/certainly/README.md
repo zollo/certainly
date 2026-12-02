@@ -74,6 +74,7 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `secretEnv` | `{}` | Sensitive env vars (rendered into a Secret). |
 | `existingSecret` | `""` | Use a pre-existing Secret instead of `secretEnv`. |
 | `api.replicaCount` | `1` | API replicas (ignored when autoscaling). |
+| `api.forwardedAllowIps` | `""` | Proxy addresses/CIDRs whose `X-Forwarded-Proto`/`-For` are trusted (e.g. the k3s pod CIDR `10.42.0.0/16`), so links in API responses use the client's scheme. Empty trusts only 127.0.0.1. Never a range clients can reach directly (e.g. `0.0.0.0/0`), or they can spoof the headers. |
 | `api.resources` | requests 100m/128Mi, limits 1/512Mi | API resources. |
 | `api.livenessProbe` / `api.readinessProbe` | `/api/health` | HTTP probes. |
 | `api.autoscaling.enabled` | `false` | Enable an HPA for the API. |
