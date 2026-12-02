@@ -104,7 +104,6 @@ zollo/platform, not here.
   `charts/zollo-app`); Redis uses `stablePodLabels`, so a release doesn't restart it. Run
   `helm dependency build charts/certainly` before `helm lint` or `helm template`. Deployed by
   Argo CD from zollo/homelab-k8s `gitops/apps/certainly/{dev,prod}`.
-- `deploy/truenas/`: legacy TrueNAS compose (being retired, see the Zollo Platform plan).
 
 <!-- zollo-platform:begin (managed by zollo/platform tools/bootstrap; edit there) -->
 ## Zollo Platform

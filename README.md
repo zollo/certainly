@@ -145,12 +145,6 @@ python -m certainly.worker        # terminal 2 — worker
 uvicorn certainly.main:app --reload   # terminal 3 — API + UI
 ```
 
-### TrueNAS SCALE
-
-To run Certainly as a **Custom App** on TrueNAS SCALE (Electric Eel 24.10+), see
-[`deploy/truenas/`](deploy/truenas/) — a ready-to-paste Compose file with
-step-by-step install instructions.
-
 ### Kubernetes (Helm)
 
 A Helm chart is published to GHCR with each release, versioned like the app:
