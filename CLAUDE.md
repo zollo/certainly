@@ -79,8 +79,9 @@ Redis is the Celery broker, the result cache and the share store; there is no da
 - CORS is closed by default on purpose: the API is unauthenticated, and an open CORS policy
   would let any web page drive scans from a visitor's browser.
 - Tests stub `jobs.analyze_targets`; never let a unit test reach the network.
-- Build metadata (`CERTAINLY_VERSION`, `_GIT_COMMIT`, `_BUILD_DATE`) are build args declared
-  late in the Dockerfile so they don't bust the pip layer cache.
+- Build metadata: the build args `APP_VERSION`, `GIT_COMMIT`, `BUILD_TIME` (the platform images
+  workflow's names) are declared late in the Dockerfile so they don't bust the pip layer cache,
+  and mapped to `CERTAINLY_VERSION`, `_GIT_COMMIT`, `_BUILD_DATE`.
 
 ## CI, releases & deployments
 

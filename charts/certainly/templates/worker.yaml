@@ -1,12 +1,13 @@
 {{- if .Values.worker.enabled }}
 {{- /* Celery workers (python -m certainly.worker); scale with replicaCount, the HPA or
-worker.concurrency. No beat: nothing is scheduled. */ -}}
+worker.concurrency. No beat: nothing is scheduled. -P: the working directory is the
+writable /tmp, which must not shadow imports. */ -}}
 {{ include "zollo-app.worker" (dict
       "root" $
       "component" "worker"
       "values" .Values.worker
       "image" (include "certainly.image" .)
-      "command" (list "python" "-m" "certainly.worker")
+      "command" (list "python" "-P" "-m" "certainly.worker")
       "replicas" .Values.worker.replicaCount
       "autoscaled" .Values.worker.autoscaling.enabled
       "envFrom" (include "certainly.envFrom" .)

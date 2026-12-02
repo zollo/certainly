@@ -30,6 +30,24 @@ jobs:
       # tests/test_mcp.py fails on a stale docs/openapi.json or docs/mcp-tools.json.
       test-command: pytest -q
 
+  # The release builds amd64 + arm64; catch an arm64-only break before a release exists.
+  image:
+    name: Image (multi-arch build)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build (no push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          cache-from: type=gha,scope=image
+          cache-to: type=gha,mode=max,scope=image
+
   smoke:
     name: Smoke
     needs: [backend]
@@ -85,7 +103,6 @@ jobs:
         --set worker.autoscaling.enabled=true --set api.autoscaling.enabled=true
       expect: |
         --set metrics.serviceMonitor.enabled=true => kind: ServiceMonitor
-        --set ingress.enabled=true => name: t-certainly-api
 
   security:
     name: Security

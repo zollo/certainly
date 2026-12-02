@@ -60,6 +60,12 @@ spec:
           emptyDir: {}
       {{- include "zollo-app.scheduling" .Values.api | nindent 6 }}
 ---
+{{- /* Since 3.0.0 the Service is always a ClusterIP named <fullname>-api (zollo-app). */}}
+{{- with .Values.service.type }}
+{{- if ne . "ClusterIP" }}
+{{- fail "service.type was removed in chart 3.0.0: the API Service is a ClusterIP (<fullname>-api); expose it with the Ingress" }}
+{{- end }}
+{{- end }}
 {{ include "zollo-app.service" (dict "root" . "component" "api" "port" .Values.service.port) }}
 ---
 {{ include "zollo-app.pdb" (dict "root" . "component" "api") }}

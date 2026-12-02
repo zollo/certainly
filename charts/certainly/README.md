@@ -83,7 +83,7 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `worker.livenessProbe` | `{}` | Optional worker liveness probe (none by default). |
 | `worker.autoscaling.enabled` | `false` | Enable an HPA for the worker. |
 | `config.publicBaseUrl` | `""` | Absolute base URL for the links in MCP tool results (root-relative when empty). |
-| `service.port` | `80` | API Service port. |
+| `service.port` | `80` | Port of the API's ClusterIP Service (`<fullname>-api`). `service.type` was removed in 3.0.0. |
 | `podDisruptionBudget.enabled` | `true` | PDBs for the API and the worker (`maxUnavailable: 1`). |
 | `metrics.serviceMonitor.enabled` | `false` | ServiceMonitor for the API's `/metrics` (Prometheus Operator). |
 | `ingress.enabled` | `false` | Create an Ingress for the API. |
