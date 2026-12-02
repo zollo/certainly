@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -47,8 +46,8 @@ class SubmitResponse(BaseModel):
     targets: list[str]
     status_url: str
     result_url: str
-    share_id: Optional[str] = None
-    share_url: Optional[str] = None
+    share_id: str | None = None
+    share_url: str | None = None
 
 
 class ProtocolResult(BaseModel):
@@ -64,7 +63,7 @@ class CipherResult(BaseModel):
 
     name: str
     protocol: str
-    bits: Optional[int] = None
+    bits: int | None = None
     forward_secrecy: bool = False
     strong: bool = True
     aead: bool = False
@@ -85,7 +84,7 @@ class CertificateInfo(BaseModel):
     is_self_signed: bool
     signature_algorithm: str
     key_type: str
-    key_bits: Optional[int] = None
+    key_bits: int | None = None
     sha256_fingerprint: str
     version: str
     hostname_matches: bool
@@ -103,9 +102,11 @@ class CertificateInfo(BaseModel):
     ca_issuer_urls: list[str] = Field(
         default_factory=list, description="AIA CA Issuers URLs (for fetching the issuer cert)."
     )
-    ocsp_status: Optional[str] = Field(
+    ocsp_status: str | None = Field(
         default=None,
-        description="Validated live OCSP status: good, revoked, unknown, unavailable, or not_checked.",
+        description=(
+            "Validated live OCSP status: good, revoked, unknown, unavailable, or not_checked."
+        ),
     )
     must_staple: bool = Field(
         default=False,
@@ -121,9 +122,12 @@ class CertificateInfo(BaseModel):
     # --- Post-quantum cryptography ---
     # Tri-state: True/False once assessed, None for results from before this
     # was collected (so legacy cached/shared payloads aren't mislabelled).
-    is_post_quantum: Optional[bool] = Field(
+    is_post_quantum: bool | None = Field(
         default=None,
-        description="True if the certificate's signature/key uses a recognised post-quantum algorithm; None if not assessed.",
+        description=(
+            "True if the certificate's signature/key uses a recognised post-quantum "
+            "algorithm; None if not assessed."
+        ),
     )
 
 
@@ -150,22 +154,22 @@ class HostResult(BaseModel):
     target: str
     hostname: str
     port: int
-    ip_address: Optional[str] = None
+    ip_address: str | None = None
     reachable: bool
-    error: Optional[str] = None
+    error: str | None = None
 
     score: int = Field(default=0, ge=0, le=100)
     grade: str = "F"
 
-    breakdown: Optional[ScoreBreakdown] = None
-    certificate: Optional[CertificateInfo] = None
+    breakdown: ScoreBreakdown | None = None
+    certificate: CertificateInfo | None = None
     certificate_chain: list[CertificateInfo] = Field(default_factory=list)
     protocols: list[ProtocolResult] = Field(default_factory=list)
     ciphers: list[CipherResult] = Field(default_factory=list)
 
     forward_secrecy: bool = False
     hsts: bool = False
-    hsts_max_age: Optional[int] = None
+    hsts_max_age: int | None = None
     supports_tls13: bool = False
 
     # DNS CAA (Certification Authority Authorization) for the hostname.
@@ -174,7 +178,7 @@ class HostResult(BaseModel):
 
     findings: list[Finding] = Field(default_factory=list)
     duration_seconds: float = 0.0
-    scanned_at: Optional[datetime] = None
+    scanned_at: datetime | None = None
     from_cache: bool = False
 
 
@@ -184,12 +188,12 @@ class JobResult(BaseModel):
     job_id: str
     status: JobStatus
     submitted_at: datetime
-    started_at: Optional[datetime] = None
-    finished_at: Optional[datetime] = None
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
     targets: list[str]
     results: list[HostResult] = Field(default_factory=list)
-    error: Optional[str] = None
+    error: str | None = None
 
     # Public sharing: set when the scan opted into a shareable public URL.
-    share_id: Optional[str] = None
-    share_expires_at: Optional[datetime] = None
+    share_id: str | None = None
+    share_expires_at: datetime | None = None

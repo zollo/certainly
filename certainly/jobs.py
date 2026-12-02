@@ -16,8 +16,7 @@ from __future__ import annotations
 import secrets
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 from .cache import ResultCache
 from .config import Settings, get_settings
@@ -98,7 +97,7 @@ class JobStore:
                 pass
         _MEMORY_JOBS[job.job_id] = payload
 
-    def get(self, job_id: str) -> Optional[JobResult]:
+    def get(self, job_id: str) -> JobResult | None:
         payload = None
         if self._redis is not None:
             try:
@@ -145,7 +144,7 @@ class ShareStore:
                 pass
         _MEMORY_SHARES[share_id] = (time.time() + self._ttl, payload)
 
-    def get(self, share_id: str) -> Optional[JobResult]:
+    def get(self, share_id: str) -> JobResult | None:
         payload = None
         if self._redis is not None:
             try:
@@ -176,7 +175,7 @@ def _share_store_for(settings: Settings) -> ShareStore:
 # Public API used by the web layer
 # --------------------------------------------------------------------------- #
 def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
-                 settings: Optional[Settings] = None) -> JobResult:
+                 settings: Settings | None = None) -> JobResult:
     """Mint a job for ``targets`` and enqueue (or run) it.
 
     Internal primitive behind :func:`submit_scan_request`, which is the public,
@@ -193,13 +192,13 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
     job = JobResult(
         job_id=uuid.uuid4().hex,
         status=JobStatus.QUEUED,
-        submitted_at=datetime.now(timezone.utc),
+        submitted_at=datetime.now(UTC),
         targets=targets,
     )
     if share and settings.enable_sharing:
         job.share_id = secrets.token_urlsafe(16)
         job.share_expires_at = (
-            datetime.now(timezone.utc) + timedelta(seconds=settings.share_ttl_seconds)
+            datetime.now(UTC) + timedelta(seconds=settings.share_ttl_seconds)
         )
     store.save(job)
 
@@ -226,7 +225,7 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
     except Exception as exc:
         job.status = JobStatus.FAILED
         job.error = "Job queue is unavailable."
-        job.finished_at = datetime.now(timezone.utc)
+        job.finished_at = datetime.now(UTC)
         store.save(job)
         raise QueueUnavailableError(
             "Job queue is unavailable (cannot publish to Redis)."
@@ -239,7 +238,7 @@ def submit_scan_request(
     *,
     bypass_cache: bool = False,
     share: bool = False,
-    settings: Optional[Settings] = None,
+    settings: Settings | None = None,
 ) -> JobResult:
     """Validate a scan request and enqueue it.
 
@@ -266,7 +265,7 @@ def submit_scan_request(
     )
 
 
-def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
+def get_share(share_id: str, settings: Settings | None = None) -> JobResult | None:
     """Return a publicly shared result by token, or ``None`` if expired/absent."""
     settings = settings or get_settings()
     return _share_store_for(settings).get(share_id)
@@ -277,7 +276,7 @@ def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[Jo
 _STALE_GRACE_SECONDS = 60
 
 
-def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
+def get_job(job_id: str, settings: Settings | None = None) -> JobResult | None:
     settings = settings or get_settings()
     store = _store_for(settings)
     job = store.get(job_id)
@@ -285,7 +284,7 @@ def get_job(job_id: str, settings: Optional[Settings] = None) -> Optional[JobRes
         deadline = job.started_at + timedelta(
             seconds=settings.job_timeout_seconds + _STALE_GRACE_SECONDS
         )
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if now > deadline:
             job.status = JobStatus.FAILED
             job.error = "The scan did not finish in time (timed out, or its worker stopped)."
@@ -306,10 +305,10 @@ def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
 
     job = store.get(job_id) or JobResult(
         job_id=job_id, status=JobStatus.QUEUED,
-        submitted_at=datetime.now(timezone.utc), targets=targets,
+        submitted_at=datetime.now(UTC), targets=targets,
     )
     job.status = JobStatus.RUNNING
-    job.started_at = datetime.now(timezone.utc)
+    job.started_at = datetime.now(UTC)
     store.save(job)
 
     try:
@@ -320,7 +319,7 @@ def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
         job.status = JobStatus.FAILED
         job.error = str(exc) or type(exc).__name__
     finally:
-        job.finished_at = datetime.now(timezone.utc)
+        job.finished_at = datetime.now(UTC)
         store.save(job)
 
     # Publish the shareable copy once the scan has finished successfully.
@@ -360,7 +359,7 @@ def _scan_with_cache(targets: list[str], bypass_cache: bool,
             doh_url=settings.caa_doh_url,
             check_revocation=settings.check_revocation,
         )
-        for (index, _raw), result in zip(to_scan, scanned):
+        for (index, _raw), result in zip(to_scan, scanned, strict=True):
             if result.reachable:
                 cache.set(result)
             results_by_index[index] = result

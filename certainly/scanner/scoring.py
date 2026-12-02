@@ -10,7 +10,7 @@ The result is a 0-100 numeric score plus a convenience letter grade.
 """
 from __future__ import annotations
 
-from ..models import Finding, HostResult, ProtocolResult, ScoreBreakdown
+from ..models import Finding, HostResult, ScoreBreakdown
 
 # Component weights (must sum to 1.0).
 WEIGHT_PROTOCOL = 0.30

@@ -29,6 +29,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3",
+    "ruff>=0.6",
 ]
 
 [project.scripts]
@@ -40,3 +41,17 @@ include = ["certainly*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "UP042",  # str, Enum mixins: StrEnum changes str() of the members
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["certainly"]

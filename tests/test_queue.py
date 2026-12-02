@@ -1,5 +1,5 @@
 """The Celery queue path: publishing, a dead broker, and job failures."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
@@ -65,7 +65,7 @@ def test_timed_out_job_is_marked_failed(monkeypatch):
     monkeypatch.setattr(jobs, "get_redis", lambda settings: None)
     jobs.JobStore(None, 60).save(JobResult(
         job_id="slow", status=JobStatus.QUEUED,
-        submitted_at=datetime.now(timezone.utc), targets=["example.com"],
+        submitted_at=datetime.now(UTC), targets=["example.com"],
     ))
 
     jobs.execute_job("slow", ["example.com"], bypass_cache=True)
@@ -97,7 +97,7 @@ def test_publish_failure_marks_the_job_failed(monkeypatch):
 
 
 def _running(job_id: str, started_seconds_ago: int) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     jobs.JobStore(None, 60).save(JobResult(
         job_id=job_id, status=JobStatus.RUNNING, submitted_at=now,
         started_at=now - timedelta(seconds=started_seconds_ago), targets=["example.com"],

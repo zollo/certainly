@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 from ..models import CipherResult, HostResult, ProtocolResult
@@ -49,7 +49,7 @@ def parse_target(raw: str, default_port: int) -> ParsedTarget:
         try:
             port = int(port_str)
         except ValueError:
-            raise ValueError(f"invalid port {port_str!r} in target {raw!r}")
+            raise ValueError(f"invalid port {port_str!r} in target {raw!r}") from None
     else:
         hostname = value
         port = default_port
@@ -72,7 +72,7 @@ def analyze_target(raw: str, default_port: int, timeout: float,
         return HostResult(
             target=raw, hostname=raw, port=default_port,
             reachable=False, error=str(exc),
-            scanned_at=datetime.now(timezone.utc),
+            scanned_at=datetime.now(UTC),
         )
 
     result = HostResult(
@@ -80,7 +80,7 @@ def analyze_target(raw: str, default_port: int, timeout: float,
         hostname=target.hostname,
         port=target.port,
         reachable=False,
-        scanned_at=datetime.now(timezone.utc),
+        scanned_at=datetime.now(UTC),
     )
 
     outcome = tls.probe_host(target.hostname, target.port, timeout, probe_workers)

@@ -1,5 +1,5 @@
 """Tests for the scoring engine (no network)."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from certainly.models import (
     CertificateInfo,
@@ -11,7 +11,7 @@ from certainly.scanner.scoring import score_host
 
 
 def _cert(**overrides) -> CertificateInfo:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     defaults = dict(
         subject="example.com",
         subject_alt_names=["example.com", "www.example.com"],
@@ -81,7 +81,7 @@ def test_expired_certificate_fails():
     host = _modern_host()
     host.certificate = _cert(
         is_expired=True,
-        not_after=datetime.now(timezone.utc) - timedelta(days=1),
+        not_after=datetime.now(UTC) - timedelta(days=1),
         days_until_expiry=-1,
     )
     score_host(host)
