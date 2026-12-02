@@ -39,6 +39,15 @@ Redis is the RQ job queue, the result cache and the share store; there is no dat
   `caa.py` (DNS CAA over DoH), `http_checks.py`, and `scoring.py` (weighted protocol / key
   exchange / cipher components plus caps for weak conditions; the methodology follows the SSL
   Labs rating guide).
+- `mcp_server.py`: MCP server (FastMCP) whose tools (`health`, `version`, `get_config`,
+  `scan`, `get_job`, `get_job_status`, `get_share`) mirror the REST API. Both front ends share
+  `jobs.submit_scan_request` (validation + enqueue) and the `presenters.py` response shapers
+  (`build_submit_response`, `job_status_view`, `public_config`), so they never drift. Run with
+  `python -m certainly.mcp_server` (stdio default; `CERTAINLY_MCP_TRANSPORT=streamable-http`
+  for HTTP). Same image, another role, like the worker.
+- `presenters.py`: outward-facing response/presentation shaping shared by `main.py` and
+  `mcp_server.py`, kept above the job/queue and settings layers so those don't depend on
+  web-facing shapes.
 - `config.py`: `pydantic-settings`, `CERTAINLY_` prefix, every field documented with
   `Field(description=...)`; `.env.example` lists them all.
 - `web/static/`: vanilla HTML/CSS/JS UI (light/dark), logo and icons; no build step.

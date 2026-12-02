@@ -12,8 +12,16 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
-from .jobs import QueueUnavailableError, get_job, get_share, submit_scan
-from .models import JobStatus, ScanRequest, SubmitResponse
+from .jobs import (
+    InvalidScanRequest,
+    QueueUnavailableError,
+    SharingDisabledError,
+    get_job,
+    get_share,
+    submit_scan_request,
+)
+from .models import ScanRequest, SubmitResponse
+from .presenters import build_submit_response, job_status_view, public_config
 from .version import format_build_line, get_build_info
 
 STATIC_DIR = Path(__file__).parent / "web" / "static"
@@ -51,55 +59,28 @@ def version() -> dict:
 @app.get("/api/config", tags=["meta"])
 def config() -> dict:
     """Expose non-sensitive configuration the UI needs (e.g. limits)."""
-    return {
-        "max_targets_per_request": settings.max_targets_per_request,
-        "cache_ttl_seconds": settings.cache_ttl_seconds,
-        "default_port": settings.default_port,
-        "enable_sharing": settings.enable_sharing,
-        "share_ttl_seconds": settings.share_ttl_seconds,
-    }
+    return public_config(settings)
 
 
 @app.post("/api/scan", response_model=SubmitResponse, tags=["scan"])
 def create_scan(request: ScanRequest, http_request: Request) -> SubmitResponse:
     """Queue a scan for one or more targets and return a job id."""
-    targets = [t.strip() for t in request.targets if t and t.strip()]
-    if not targets:
-        raise HTTPException(status_code=422, detail="No valid targets provided.")
-
-    limit = settings.max_targets_per_request
-    if len(targets) > limit:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Too many targets: {len(targets)} provided, maximum is {limit}.",
-        )
-
-    if request.share and not settings.enable_sharing:
-        raise HTTPException(
-            status_code=403, detail="Public sharing is disabled on this server."
-        )
-
     try:
-        job = submit_scan(
-            targets,
+        job = submit_scan_request(
+            request.targets,
             bypass_cache=request.bypass_cache,
             share=request.share,
             settings=settings,
         )
+    except InvalidScanRequest as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except SharingDisabledError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
     except QueueUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
 
     base = str(http_request.base_url).rstrip("/")
-    share_url = f"{base}/s/{job.share_id}" if job.share_id else None
-    return SubmitResponse(
-        job_id=job.job_id,
-        status=job.status,
-        targets=job.targets,
-        status_url=f"{base}/api/jobs/{job.job_id}/status",
-        result_url=f"{base}/api/jobs/{job.job_id}",
-        share_id=job.share_id,
-        share_url=share_url,
-    )
+    return build_submit_response(job, base)
 
 
 @app.get("/api/jobs/{job_id}", tags=["scan"])
@@ -130,16 +111,7 @@ def read_job_status(job_id: str) -> dict:
     job = get_job(job_id, settings=settings)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
-    total = len(job.targets)
-    completed = len(job.results) if job.status == JobStatus.FINISHED else 0
-    return {
-        "job_id": job.job_id,
-        "status": job.status,
-        "total": total,
-        "completed": completed,
-        "submitted_at": job.submitted_at,
-        "finished_at": job.finished_at,
-    }
+    return job_status_view(job)
 
 
 # --------------------------------------------------------------------------- #

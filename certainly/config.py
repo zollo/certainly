@@ -7,7 +7,7 @@ a single container reads its whole configuration from the environment.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -40,6 +40,50 @@ class Settings(BaseSettings):
             "is granted unless you explicitly configure it (e.g. '*' or a list). "
             "Keeping this closed avoids turning an unauthenticated deployment "
             "into an open scanning relay driven from a victim's browser."
+        ),
+    )
+
+    public_base_url: str = Field(
+        default="",
+        description=(
+            "Absolute base URL this deployment is reached at, e.g. "
+            "'https://certainly.zollo.net'. Used to build absolute status/result/"
+            "share links in contexts without an HTTP request to derive them from "
+            "(such as the MCP server). Empty produces root-relative paths."
+        ),
+    )
+
+    # --- MCP server --------------------------------------------------------
+    mcp_transport: Literal["stdio", "streamable-http"] = Field(
+        default="stdio",
+        description=(
+            "Transport for 'python -m certainly.mcp_server': 'stdio' (default, for "
+            "local clients) or 'streamable-http' (for an HTTP endpoint). Validated "
+            "at config load, so a bad value fails fast rather than inside the SDK."
+        ),
+    )
+    mcp_host: str = Field(
+        default="127.0.0.1",
+        description=(
+            "Bind address for the MCP server over an HTTP transport. Defaults to "
+            "loopback: the MCP tools are unauthenticated (like the REST API), so "
+            "binding externally is an explicit opt-in. Set '0.0.0.0' to serve it "
+            "in a container behind an ingress/proxy."
+        ),
+    )
+    mcp_port: int = Field(
+        default=8900,
+        description="Port for the MCP server over an HTTP transport.",
+    )
+    mcp_path: str = Field(
+        default="/mcp",
+        description="HTTP path the streamable-http MCP endpoint is served at.",
+    )
+    mcp_stateless_http: bool = Field(
+        default=True,
+        description=(
+            "Run the HTTP MCP transport statelessly (no per-session state kept "
+            "between requests). Suits horizontally scaled, load-balanced deploys."
         ),
     )
 

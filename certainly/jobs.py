@@ -43,6 +43,22 @@ class QueueUnavailableError(RuntimeError):
     """
 
 
+class InvalidScanRequest(ValueError):
+    """A scan request failed validation (empty or too many targets).
+
+    Surfaced as HTTP 422 by the API layer.
+    """
+
+
+class SharingDisabledError(ValueError):
+    """A scan asked to be shared while public sharing is turned off.
+
+    A permanent, caller-fault condition (not a transient runtime failure), so
+    it derives from ``ValueError`` rather than ``RuntimeError``. Surfaced as
+    HTTP 403 by the API layer.
+    """
+
+
 # --------------------------------------------------------------------------- #
 # Redis / queue plumbing
 # --------------------------------------------------------------------------- #
@@ -170,9 +186,12 @@ def _share_store_for(settings: Settings) -> ShareStore:
 # --------------------------------------------------------------------------- #
 # Public API used by the web layer
 # --------------------------------------------------------------------------- #
-def submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
-                settings: Optional[Settings] = None) -> JobResult:
-    """Create a job for ``targets`` and enqueue (or run) it.
+def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
+                 settings: Optional[Settings] = None) -> JobResult:
+    """Mint a job for ``targets`` and enqueue (or run) it.
+
+    Internal primitive behind :func:`submit_scan_request`, which is the public,
+    validated entry point. Callers should go through ``submit_scan_request``.
 
     Returns the initial :class:`JobResult` (status ``queued``). The heavy work
     happens later on a worker unless inline mode is enabled. When ``share`` is
@@ -219,6 +238,40 @@ def submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
         job_timeout=settings.job_timeout_seconds,
     )
     return job
+
+
+def submit_scan_request(
+    targets: list[str],
+    *,
+    bypass_cache: bool = False,
+    share: bool = False,
+    settings: Optional[Settings] = None,
+) -> JobResult:
+    """Validate a scan request and enqueue it.
+
+    This is the single entry point shared by every front end (the HTTP API and
+    the MCP server) so they apply identical validation and queueing behaviour.
+    Raises :class:`InvalidScanRequest`, :class:`SharingDisabledError`, or
+    :class:`QueueUnavailableError`; the caller maps these to its own error
+    surface (HTTP status codes, MCP tool errors, ...).
+    """
+    settings = settings or get_settings()
+    cleaned = [t.strip() for t in targets if t and t.strip()]
+    if not cleaned:
+        raise InvalidScanRequest("No valid targets provided.")
+
+    limit = settings.max_targets_per_request
+    if len(cleaned) > limit:
+        raise InvalidScanRequest(
+            f"Too many targets: {len(cleaned)} provided, maximum is {limit}."
+        )
+
+    if share and not settings.enable_sharing:
+        raise SharingDisabledError("Public sharing is disabled on this server.")
+
+    return _submit_scan(
+        cleaned, bypass_cache=bypass_cache, share=share, settings=settings
+    )
 
 
 def get_share(share_id: str, settings: Optional[Settings] = None) -> Optional[JobResult]:
