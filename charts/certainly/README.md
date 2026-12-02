@@ -77,11 +77,18 @@ repo's `.env.example`). Set non-secret values under `config`, and secret values
 | `worker.enabled` | `true` | Deploy the background worker. |
 | `worker.replicaCount` | `1` | Worker replicas (ignored when autoscaling). |
 | `worker.autoscaling.enabled` | `false` | Enable an HPA for the worker. |
+| `config.publicBaseUrl` | `""` | Absolute base URL for MCP-built links. |
+| `mcp.enabled` | `false` | Deploy the MCP server (`certainly-mcp`, streamable-HTTP). |
+| `mcp.replicaCount` | `1` | MCP replicas (transport runs stateless). |
+| `mcp.path` | `/mcp` | MCP endpoint path (also the ingress route). |
+| `mcp.port` | `8900` | MCP container/listen port. |
+| `mcp.statelessHttp` | `true` | Run the streamable-HTTP transport statelessly (no per-session state between requests), so MCP replicas scale horizontally. |
+| `mcp.service.port` | `80` | MCP Service port. |
 | `service.type` | `ClusterIP` | API Service type. |
 | `service.port` | `80` | API Service port. |
 | `ingress.enabled` | `false` | Create an Ingress for the API. |
 | `ingress.className` | `""` | IngressClass name. |
-| `ingress.hosts` | `certainly.local` | Ingress host/path rules. |
+| `ingress.hosts` | `certainly.local` | Ingress host/path rules. When `mcp.enabled`, `mcp.path` on each host routes to the MCP service. |
 | `ingress.tls` | `[]` | Ingress TLS config. |
 | `redis.enabled` | `true` | Deploy a bundled Redis. |
 | `redis.persistence.enabled` | `true` | Persist Redis data via a PVC. |
