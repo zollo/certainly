@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { maxTargets: 10, polling: null, shareTtl: 86400, shareUrl: null };
+const state = { maxTargets: 50, polling: null, shareTtl: 86400, shareUrl: null };
 
 const el = (id) => document.getElementById(id);
 

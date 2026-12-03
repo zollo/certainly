@@ -102,6 +102,21 @@ def test_config_exposes_limit(client):
     assert res.json()["max_targets_per_request"] == 3
 
 
+def test_default_target_limit_is_50(monkeypatch):
+    # The shipped default (no env override) lets a single request carry 50 hosts.
+    from certainly.config import Settings
+
+    monkeypatch.delenv("CERTAINLY_MAX_TARGETS_PER_REQUEST", raising=False)
+    assert Settings().max_targets_per_request == 50
+
+
+def test_openapi_docs_served(client):
+    # Interactive API docs are discoverable: Swagger UI, ReDoc and the schema.
+    assert client.get("/docs").status_code == 200
+    assert client.get("/redoc").status_code == 200
+    assert client.get("/openapi.json").status_code == 200
+
+
 def test_scan_end_to_end_inline(client):
     res = client.post("/api/scan", json={"targets": ["example.com", "test.com"]})
     assert res.status_code == 200
