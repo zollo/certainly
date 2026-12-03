@@ -12,6 +12,8 @@ import ssl
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
+from . import groups
+
 # Ordered from oldest/weakest to newest/strongest.
 PROTOCOL_VERSIONS: list[tuple[str, ssl.TLSVersion]] = [
     ("SSLv3", ssl.TLSVersion.SSLv3),
@@ -112,6 +114,7 @@ class ProbeOutcome:
     chain_der: list[bytes] = field(default_factory=list)
     ciphers: list[Cipher] = field(default_factory=list)
     negotiated_tls13_cipher: str | None = None
+    kex_groups: groups.GroupProbeResult | None = None
 
 
 def classify_cipher(name: str, protocol: str, bits: int | None) -> Cipher:
@@ -290,12 +293,27 @@ def probe_host(hostname: str, port: int, timeout: float, max_workers: int) -> Pr
     outcome.leaf_cert_der = leaf
     outcome.chain_der = chain
 
-    # Record the negotiated TLS 1.3 cipher, if supported.
+    # TLS 1.3: record the negotiated cipher, probe key-exchange groups
+    # (including post-quantum), and enumerate the supported 1.3 cipher suites.
     if outcome.supported_protocols.get("TLSv1.3"):
         cipher = _negotiated_cipher(hostname, port, ssl.TLSVersion.TLSv1_3, timeout)
         if cipher:
             outcome.negotiated_tls13_cipher = cipher.name
+
+        outcome.kex_groups = groups.probe_groups(hostname, port, timeout, max_workers)
+        # Enumerate TLS 1.3 suites via a group the server supports. If group
+        # detection came back empty (e.g. the raw ClientHello was dropped), fall
+        # back to the mainstream-client groups so cipher enumeration still runs.
+        group_codes = ([g.code for g in outcome.kex_groups.supported]
+                       or groups.MODERN_CLIENT_GROUP_CODES)
+        tls13_codes = groups.probe_tls13_ciphers(
+            hostname, port, group_codes, timeout, max_workers)
+        # Fall back to the one negotiated suite if enumeration found nothing.
+        if not tls13_codes and cipher is not None:
             outcome.ciphers.append(cipher)
+        for code in tls13_codes:
+            name, bits = groups.TLS13_CIPHERS[code]
+            outcome.ciphers.append(classify_cipher(name, "TLSv1.3", bits))
 
     # Enumerate legacy protocol ciphers.
     outcome.ciphers.extend(

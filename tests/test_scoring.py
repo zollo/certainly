@@ -5,6 +5,7 @@ from certainly.models import (
     CertificateInfo,
     CipherResult,
     HostResult,
+    KeyExchangeGroup,
     ProtocolResult,
 )
 from certainly.scanner.scoring import score_host
@@ -180,3 +181,87 @@ def test_unavailable_ocsp_is_silent():
     titles = {f.title for f in host.findings}
     assert "Certificate revoked" not in titles
     assert "Not revoked (OCSP)" not in titles
+
+
+# --- Post-quantum key-exchange findings (informational, no score impact) -----
+
+def _group(name, code, kind, pq, preferred=False):
+    return KeyExchangeGroup(name=name, code=code, kind=kind, post_quantum=pq,
+                            preferred=preferred)
+
+
+def test_negotiated_pq_kex_is_a_good_finding():
+    host = _modern_host()
+    host.hsts = True
+    host.hsts_max_age = 63072000
+    host.kex_groups_checked = True
+    host.supports_pq_kex = True
+    host.negotiated_pq_kex = True
+    host.preferred_kex_group = "X25519MLKEM768"
+    host.key_exchange_groups = [
+        _group("X25519MLKEM768", 0x11EC, "hybrid", True, preferred=True),
+        _group("x25519", 0x001D, "classical", False),
+    ]
+    score_host(host)
+    f = next(f for f in host.findings if f.title == "Post-quantum key exchange negotiated")
+    assert f.severity == "good"
+    # Informational: it must not lower an otherwise top-grade config.
+    assert host.grade in {"A", "A+"}
+
+
+def test_available_but_not_preferred_pq_is_info():
+    host = _modern_host()
+    host.kex_groups_checked = True
+    host.supports_pq_kex = True
+    host.negotiated_pq_kex = False
+    host.preferred_kex_group = "x25519"
+    host.key_exchange_groups = [
+        _group("x25519", 0x001D, "classical", False, preferred=True),
+        _group("X25519MLKEM768", 0x11EC, "hybrid", True),
+    ]
+    score_host(host)
+    f = next(f for f in host.findings if f.title == "Post-quantum key exchange available")
+    assert f.severity == "info"
+
+
+def test_classical_only_kex_reports_harvest_now_risk():
+    host = _modern_host()
+    host.kex_groups_checked = True
+    host.preferred_kex_group = "x25519"
+    host.key_exchange_groups = [_group("x25519", 0x001D, "classical", False, preferred=True)]
+    score_host(host)
+    f = next(f for f in host.findings if f.title == "No post-quantum key exchange")
+    assert f.severity == "info"
+    assert "harvest-now" in f.detail.lower()
+
+
+def test_no_kex_finding_when_not_probed():
+    host = _modern_host()  # kex_groups_checked defaults False
+    score_host(host)
+    assert not any("post-quantum key exchange" in f.title.lower() for f in host.findings)
+
+
+def test_no_kex_claim_when_checked_but_nothing_detected():
+    # TLS 1.3 present but the raw probe detected no groups (e.g. dropped en
+    # route): must not assert "classical only" / harvest-now exposure.
+    host = _modern_host()
+    host.kex_groups_checked = True
+    host.key_exchange_groups = []
+    score_host(host)
+    assert not any("key exchange" in f.title.lower() for f in host.findings)
+
+
+def test_obsolete_only_pq_is_flagged_deprecated_not_available():
+    host = _modern_host()
+    host.kex_groups_checked = True
+    host.supports_pq_kex = True
+    host.key_exchange_groups = [
+        KeyExchangeGroup(name="X25519Kyber768Draft00", code=0x6399, kind="hybrid",
+                         post_quantum=True, obsolete=True),
+        _group("x25519", 0x001D, "classical", False, preferred=True),
+    ]
+    host.preferred_kex_group = "x25519"
+    score_host(host)
+    titles = {f.title for f in host.findings}
+    assert "Deprecated post-quantum key exchange" in titles
+    assert "Post-quantum key exchange available" not in titles
