@@ -56,7 +56,7 @@ class Settings(BaseSettings):
 
     # --- Scan limits -------------------------------------------------------
     max_targets_per_request: int = Field(
-        default=10,
+        default=50,
         ge=1,
         le=100,
         description="Maximum number of hosts a single scan request may contain.",

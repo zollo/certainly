@@ -263,7 +263,7 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
 
 | Variable                             | Default                    | Description                                  |
 | ------------------------------------ | -------------------------- | -------------------------------------------- |
-| `CERTAINLY_MAX_TARGETS_PER_REQUEST`  | `10`                       | Max targets per scan request.                |
+| `CERTAINLY_MAX_TARGETS_PER_REQUEST`  | `50`                       | Max targets per scan request.                |
 | `CERTAINLY_CACHE_TTL_SECONDS`        | `86400` (24h)              | How long results are cached (0 disables).    |
 | `CERTAINLY_ENABLE_SHARING`           | `true`                     | Allow saving/sharing results via public URL. |
 | `CERTAINLY_SHARE_TTL_SECONDS`        | `86400` (24h)              | How long a shared result stays available.    |
