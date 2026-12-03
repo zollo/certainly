@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from urllib.parse import urlparse
 
-from ..models import CipherResult, HostResult, ProtocolResult
+from ..models import CipherResult, HostResult, KeyExchangeGroup, ProtocolResult
 from . import tls
 from .caa import DEFAULT_DOH_URL, lookup_caa
 from .certificate import parse_certificate
@@ -114,6 +114,23 @@ def analyze_target(raw: str, default_port: int, timeout: float,
         for c in outcome.ciphers
     ]
     result.forward_secrecy = any(c.forward_secrecy for c in outcome.ciphers)
+
+    # Key-exchange groups (TLS 1.3 supported groups, including post-quantum).
+    if outcome.kex_groups is not None:
+        kex = outcome.kex_groups
+        preferred_code = kex.preferred.code if kex.preferred else None
+        result.key_exchange_groups = [
+            KeyExchangeGroup(
+                name=g.name, code=g.code, kind=g.kind,
+                post_quantum=g.post_quantum, recommended=g.recommended,
+                obsolete=g.obsolete, preferred=g.code == preferred_code,
+            )
+            for g in kex.supported
+        ]
+        result.kex_groups_checked = kex.checked
+        result.supports_pq_kex = any(g.post_quantum for g in kex.supported)
+        result.negotiated_pq_kex = bool(kex.preferred and kex.preferred.post_quantum)
+        result.preferred_kex_group = kex.preferred.name if kex.preferred else None
 
     # Certificate(s)
     if outcome.leaf_cert_der:

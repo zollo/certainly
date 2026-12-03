@@ -69,6 +69,31 @@ class CipherResult(BaseModel):
     aead: bool = False
 
 
+class KeyExchangeGroup(BaseModel):
+    """A TLS 1.3 key-exchange ("supported") group offered by the server."""
+
+    name: str = Field(description="Group name, e.g. 'X25519MLKEM768' or 'x25519'.")
+    code: int = Field(description="IANA TLS supported-group code point.")
+    kind: str = Field(
+        description="One of: classical, hybrid (classical+ML-KEM), pure-pq (standalone ML-KEM)."
+    )
+    post_quantum: bool = Field(
+        default=False, description="True for hybrid or pure post-quantum groups."
+    )
+    recommended: bool = Field(
+        default=True,
+        description="IANA 'Recommended' status (e.g. True for X25519MLKEM768).",
+    )
+    obsolete: bool = Field(
+        default=False,
+        description="True for pre-standardisation draft code points (e.g. Kyber draft hybrids).",
+    )
+    preferred: bool = Field(
+        default=False,
+        description="True for the group the server selects (negotiates) for a modern client.",
+    )
+
+
 class CertificateInfo(BaseModel):
     """Parsed details of an X.509 certificate."""
 
@@ -166,6 +191,28 @@ class HostResult(BaseModel):
     certificate_chain: list[CertificateInfo] = Field(default_factory=list)
     protocols: list[ProtocolResult] = Field(default_factory=list)
     ciphers: list[CipherResult] = Field(default_factory=list)
+
+    # --- Key-exchange groups (TLS 1.3 "supported groups", incl. post-quantum) ---
+    key_exchange_groups: list[KeyExchangeGroup] = Field(
+        default_factory=list,
+        description="TLS 1.3 key-exchange groups the server supports (empty without TLS 1.3).",
+    )
+    kex_groups_checked: bool = Field(
+        default=False,
+        description="True once key-exchange groups were probed (requires TLS 1.3).",
+    )
+    supports_pq_kex: bool = Field(
+        default=False,
+        description="True if the server offers any post-quantum (hybrid or pure-PQ) key exchange.",
+    )
+    negotiated_pq_kex: bool = Field(
+        default=False,
+        description="True if the server's preferred group for a modern client is post-quantum.",
+    )
+    preferred_kex_group: str | None = Field(
+        default=None,
+        description="Name of the key-exchange group the server prefers for a modern client.",
+    )
 
     forward_secrecy: bool = False
     hsts: bool = False

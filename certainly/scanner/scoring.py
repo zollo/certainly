@@ -247,26 +247,24 @@ def _certificate_component(result: HostResult, findings: list[Finding]) -> tuple
             "No Certificate Transparency timestamps are embedded in the certificate.",
         ))
 
-    # --- Post-quantum cryptography analysis (certificate algorithms only) ---
-    # This reflects the certificate's signature/key algorithm, not the
-    # connection's key exchange. Whether traffic resists "harvest-now,
-    # decrypt-later" depends on the negotiated key-exchange group, which this
-    # scanner does not yet probe — so this is informational either way.
+    # --- Post-quantum cryptography (certificate algorithm) ---
+    # This reflects the certificate's signature/key algorithm, which authenticates
+    # the connection. Confidentiality against "harvest-now, decrypt-later" instead
+    # depends on the key-exchange group, reported separately (see below).
     if cert.is_post_quantum is True:
         findings.append(_severity_finding(
             "info", "Post-quantum certificate algorithm",
-            f"The certificate uses a post-quantum algorithm ({cert.signature_algorithm}). "
-            "Note: connection-level quantum resistance also depends on the "
-            "negotiated key-exchange group, which is not probed here.",
+            f"The certificate uses a post-quantum signature algorithm "
+            f"({cert.signature_algorithm}).",
         ))
     elif cert.is_post_quantum is False:
         findings.append(_severity_finding(
             "info", "Classical certificate algorithms",
             f"The certificate uses classical algorithms ({cert.key_type}, "
             f"{cert.signature_algorithm}), which are not quantum-resistant. "
-            "Connection-level resistance to 'harvest-now, decrypt-later' also "
-            "depends on the negotiated key exchange (e.g. a hybrid such as "
-            "X25519MLKEM768), which this scanner does not yet probe.",
+            "Certificate signatures authenticate the handshake in real time, so "
+            "the larger 'harvest-now, decrypt-later' concern is the key exchange "
+            "(see the key-exchange findings).",
         ))
 
     if valid:
@@ -275,6 +273,61 @@ def _certificate_component(result: HostResult, findings: list[Finding]) -> tuple
             f"Trusted for {cert.subject}, expires in {cert.days_until_expiry} days.",
         ))
     return score, valid
+
+
+def _key_exchange_group_findings(result: HostResult, findings: list[Finding]) -> None:
+    """Report post-quantum readiness of the TLS 1.3 key exchange.
+
+    Informational only (it does not change the numeric score): hybrid/PQ key
+    exchange is still rolling out, so its absence is noted but not penalised,
+    matching how mainstream analysers treat it today.
+    """
+    if not result.kex_groups_checked:
+        return  # No TLS 1.3 offered: key-exchange groups could not be probed.
+    if not result.key_exchange_groups:
+        return  # TLS 1.3 present but no groups detected: say nothing rather than
+        # claim "classical only" — the probe may have been dropped en route.
+
+    current_pq = [g for g in result.key_exchange_groups if g.post_quantum and not g.obsolete]
+    obsolete_pq = [g for g in result.key_exchange_groups if g.post_quantum and g.obsolete]
+
+    if result.negotiated_pq_kex:
+        findings.append(_severity_finding(
+            "good", "Post-quantum key exchange negotiated",
+            f"The server negotiates {result.preferred_kex_group} for a modern "
+            "client — a post-quantum (hybrid) key exchange that protects this "
+            "traffic against 'harvest-now, decrypt-later' attacks.",
+        ))
+    elif current_pq:
+        names = ", ".join(g.name for g in current_pq)
+        if result.preferred_kex_group:
+            tail = (f"prefers {result.preferred_kex_group} for a modern client, so a "
+                    "typical handshake is not yet quantum-resistant. Prioritising the "
+                    "hybrid group would close the gap.")
+        else:
+            tail = ("does not appear to prioritise it for a modern client, so a typical "
+                    "handshake may not be quantum-resistant.")
+        findings.append(_severity_finding(
+            "info", "Post-quantum key exchange available",
+            f"The server supports post-quantum key exchange ({names}) but {tail}",
+        ))
+    elif obsolete_pq:
+        names = ", ".join(g.name for g in obsolete_pq)
+        findings.append(_severity_finding(
+            "info", "Deprecated post-quantum key exchange",
+            f"The server only offers obsolete pre-standardisation PQ groups ({names}), "
+            "which current clients no longer use. Enabling a standardised hybrid such "
+            "as X25519MLKEM768 would provide quantum resistance for modern clients.",
+        ))
+    else:
+        classical = ", ".join(g.name for g in result.key_exchange_groups)
+        findings.append(_severity_finding(
+            "info", "No post-quantum key exchange",
+            "The server offers only classical key-exchange groups "
+            f"({classical}), so recorded traffic is exposed to 'harvest-now, "
+            "decrypt-later' attacks. Enabling a hybrid group such as "
+            "X25519MLKEM768 would mitigate this.",
+        ))
 
 
 def _grade_for_score(score: int) -> str:
@@ -374,6 +427,9 @@ def score_host(result: HostResult) -> None:
                 "No CAA records are published at this name, so CAA does not "
                 "constrain certificate issuance for it.",
             ))
+
+    # Post-quantum readiness of the key exchange (informational, no score impact).
+    _key_exchange_group_findings(result, findings)
 
     if not cert_valid:
         grade = "F"

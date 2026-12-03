@@ -235,8 +235,14 @@ function renderHost(host) {
   const body = document.createElement("div");
   body.className = "result-body";
 
+  // Score breakdown and an at-a-glance summary sit side by side on wide
+  // screens so the bars don't leave the right half of the card empty.
   body.appendChild(sectionTitle("Score breakdown"));
-  body.appendChild(renderBreakdown(host.breakdown));
+  const overview = document.createElement("div");
+  overview.className = "overview";
+  overview.appendChild(renderBreakdown(host.breakdown));
+  overview.appendChild(renderSummary(host));
+  body.appendChild(overview);
 
   if (host.findings && host.findings.length) {
     body.appendChild(sectionTitle("Findings"));
@@ -250,6 +256,11 @@ function renderHost(host) {
 
   body.appendChild(sectionTitle("Protocols"));
   body.appendChild(renderProtocols(host.protocols));
+
+  if (host.key_exchange_groups && host.key_exchange_groups.length) {
+    body.appendChild(sectionTitle(`Key exchange (${host.key_exchange_groups.length})`));
+    body.appendChild(renderKexGroups(host));
+  }
 
   if (host.ciphers && host.ciphers.length) {
     body.appendChild(sectionTitle(`Cipher suites (${host.ciphers.length})`));
@@ -294,6 +305,113 @@ function renderBreakdown(b) {
     row.append(name, track, num);
     wrap.appendChild(row);
   });
+  return wrap;
+}
+
+// Compact "at a glance" panel shown beside the breakdown bars.
+function renderSummary(host) {
+  const wrap = document.createElement("div");
+  wrap.className = "summary";
+
+  const tile = (label, valueNode, accent) => {
+    const t = document.createElement("div");
+    t.className = "summary-tile" + (accent ? " " + accent : "");
+    const l = document.createElement("div");
+    l.className = "summary-label";
+    l.textContent = label;
+    const v = document.createElement("div");
+    v.className = "summary-value";
+    if (valueNode instanceof Node) v.appendChild(valueNode);
+    else v.textContent = valueNode;
+    t.append(l, v);
+    wrap.appendChild(t);
+  };
+
+  const protos = (host.protocols || []).filter((p) => p.supported).map((p) => p.name);
+  const best = protos.includes("TLSv1.3") ? "TLS 1.3"
+    : protos.includes("TLSv1.2") ? "TLS 1.2"
+    : (protos[protos.length - 1] || "—");
+  tile("Best protocol", best);
+
+  // Key exchange: show the negotiated group with a PQ badge when relevant.
+  // "PQ available" counts only current (non-obsolete) post-quantum groups.
+  if (host.kex_groups_checked && (host.key_exchange_groups || []).length) {
+    const currentPq = host.key_exchange_groups.some((g) => g.post_quantum && !g.obsolete);
+    const kx = document.createElement("span");
+    kx.textContent = host.preferred_kex_group || "—";
+    if (host.negotiated_pq_kex) kx.appendChild(pqBadge("PQ"));
+    else if (currentPq) kx.appendChild(pqBadge("PQ avail.", true));
+    tile("Key exchange", kx, host.negotiated_pq_kex ? "good" : null);
+  }
+
+  tile("Forward secrecy", pill(host.forward_secrecy, "Yes", "No"));
+
+  if (host.certificate) {
+    const c = host.certificate;
+    tile("Certificate key", `${c.key_type}${c.key_bits ? " · " + c.key_bits + "-bit" : ""}`);
+    // Post-quantum certificate signature (tri-state).
+    if (c.is_post_quantum === true) {
+      tile("PQ certificate", pill(true, "Yes", ""));
+    } else if (c.is_post_quantum === false) {
+      tile("PQ certificate", document.createTextNode("Classical"));
+    }
+  }
+
+  tile("HSTS", host.hsts ? pill(true, "Enabled", "") : document.createTextNode("Off"));
+  return wrap;
+}
+
+function pqBadge(text, soft) {
+  const b = document.createElement("span");
+  b.className = "pq-badge" + (soft ? " soft" : "");
+  b.textContent = text;
+  return b;
+}
+
+// Key-exchange ("supported groups") chips, post-quantum highlighted.
+function renderKexGroups(host) {
+  const wrap = document.createElement("div");
+  wrap.className = "kex";
+
+  const currentPq = host.key_exchange_groups.some((g) => g.post_quantum && !g.obsolete);
+  const obsoleteOnlyPq =
+    !currentPq && host.key_exchange_groups.some((g) => g.post_quantum && g.obsolete);
+  const note = document.createElement("p");
+  note.className = "kex-note";
+  if (host.negotiated_pq_kex) {
+    note.innerHTML =
+      `Negotiates <strong>${host.preferred_kex_group}</strong> — post-quantum key exchange ` +
+      `(resists “harvest-now, decrypt-later”).`;
+  } else if (currentPq && host.preferred_kex_group) {
+    note.innerHTML =
+      `Supports post-quantum key exchange, but prefers <strong>${host.preferred_kex_group}</strong> ` +
+      `for a modern client.`;
+  } else if (currentPq) {
+    note.textContent =
+      "Supports post-quantum key exchange; whether a modern client negotiates it could not be confirmed.";
+  } else if (obsoleteOnlyPq) {
+    note.textContent =
+      "Only offers obsolete pre-standardisation PQ groups; current clients use a standardised hybrid like X25519MLKEM768.";
+  } else {
+    note.textContent = "Classical key exchange only — no post-quantum (hybrid) groups offered.";
+  }
+  wrap.appendChild(note);
+
+  const chips = document.createElement("div");
+  chips.className = "kex-chips";
+  host.key_exchange_groups.forEach((g) => {
+    const chip = document.createElement("span");
+    let cls = "kex-chip";
+    if (g.kind === "hybrid") cls += " hybrid";
+    else if (g.kind === "pure-pq") cls += " purepq";
+    if (g.preferred) cls += " preferred";
+    chip.className = cls;
+    chip.textContent = g.name;
+    if (g.preferred) chip.title = "Preferred by the server for a modern client";
+    if (g.obsolete) chip.appendChild(pqBadge("legacy", true));
+    chips.appendChild(chip);
+  });
+  wrap.appendChild(chips);
   return wrap;
 }
 
