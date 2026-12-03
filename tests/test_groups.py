@@ -76,7 +76,8 @@ def test_parse_rejects_non_hrr_server_hello():
 class _LoopbackTLS13:
     """A throwaway loopback TLS 1.3 server for end-to-end probing tests."""
 
-    def __init__(self):
+    def __init__(self, tmp_dir):
+        self._tmp_dir = tmp_dir
         key = ec.generate_private_key(ec.SECP256R1())
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
         now = datetime.datetime.now(datetime.UTC)
@@ -90,8 +91,8 @@ class _LoopbackTLS13:
         self._ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         self._ctx.minimum_version = ssl.TLSVersion.TLSv1_3
         self._ctx.load_cert_chain(
-            _pem(cert.public_bytes(serialization.Encoding.PEM)),
-            _pem(key.private_bytes(
+            self._write("cert.pem", cert.public_bytes(serialization.Encoding.PEM)),
+            self._write("key.pem", key.private_bytes(
                 serialization.Encoding.PEM,
                 serialization.PrivateFormat.TraditionalOpenSSL,
                 serialization.NoEncryption())),
@@ -104,6 +105,11 @@ class _LoopbackTLS13:
         self._stop = False
         self._thread = threading.Thread(target=self._serve, daemon=True)
         self._thread.start()
+
+    def _write(self, name: str, data: bytes) -> str:
+        path = self._tmp_dir / name
+        path.write_bytes(data)
+        return str(path)
 
     def _serve(self):
         while not self._stop:
@@ -129,17 +135,9 @@ class _LoopbackTLS13:
         self._sock.close()
 
 
-def _pem(data: bytes) -> str:
-    import tempfile
-    f = tempfile.NamedTemporaryFile(delete=False, suffix=".pem")
-    f.write(data)
-    f.close()
-    return f.name
-
-
 @pytest.fixture
-def tls13_server():
-    server = _LoopbackTLS13()
+def tls13_server(tmp_path):
+    server = _LoopbackTLS13(tmp_path)
     try:
         yield server
     finally:

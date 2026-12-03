@@ -128,8 +128,12 @@ def analyze_target(raw: str, default_port: int, timeout: float,
             for g in kex.supported
         ]
         result.kex_groups_checked = kex.checked
-        result.supports_pq_kex = any(g.post_quantum for g in kex.supported)
-        result.negotiated_pq_kex = bool(kex.preferred and kex.preferred.post_quantum)
+        # "Supports/negotiates PQ" counts only current (non-obsolete) groups, so a
+        # server offering only deprecated Kyber drafts is not reported as PQ-ready.
+        result.supports_pq_kex = any(
+            g.post_quantum and not g.obsolete for g in kex.supported)
+        result.negotiated_pq_kex = bool(
+            kex.preferred and kex.preferred.post_quantum and not kex.preferred.obsolete)
         result.preferred_kex_group = kex.preferred.name if kex.preferred else None
 
     # Certificate(s)

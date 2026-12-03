@@ -203,7 +203,7 @@ class HostResult(BaseModel):
     )
     supports_pq_kex: bool = Field(
         default=False,
-        description="True if the server offers any post-quantum (hybrid or pure-PQ) key exchange.",
+        description="True if the server offers a current (non-obsolete) post-quantum group.",
     )
     negotiated_pq_kex: bool = Field(
         default=False,

@@ -164,19 +164,20 @@ def build_client_hello(hostname: str, group_codes: list[int],
         _ext(_EXT_KEY_SHARE, _u16(0)),
     ])
 
+    # ClientHello body (RFC 8446 §4.1.2): legacy_version, random, empty
+    # session_id, cipher_suites, null compression, extensions.
     suites = b"".join(_u16(c) for c in cipher_suites)
     body = b"".join([
-        _u16(0x0303),              # legacy_version = TLS 1.2
-        os.urandom(32),            # random
-        b"\x00",                   # legacy_session_id (empty)
+        _u16(0x0303),
+        os.urandom(32),
+        b"\x00",
         _u16(len(suites)) + suites,
-        b"\x01\x00",               # compression methods: [null]
+        b"\x01\x00",
         _u16(len(extensions)) + extensions,
     ])
 
-    handshake = struct.pack(">I", len(body))[1:]  # 3-byte length
-    handshake = bytes([1]) + handshake + body     # type 1 = ClientHello
-    # TLS record: handshake content type, legacy version TLS 1.0, length, payload.
+    # Wrap as a handshake message (type 1, 3-byte length) inside a TLS record.
+    handshake = bytes([1]) + struct.pack(">I", len(body))[1:] + body
     return bytes([_CONTENT_HANDSHAKE]) + _u16(0x0301) + _u16(len(handshake)) + handshake
 
 
@@ -213,23 +214,22 @@ def _parse_server_hello(payload: bytes) -> tuple[int | None, int | None]:
     fixed HRR magic value (RFC 8446 §4.1.3). Any other ServerHello (e.g. a server
     that ignored the empty key_share) is not trusted for support detection.
     """
-    # Handshake header: type(1) + length(3).
+    # Walk the ServerHello: handshake header, then legacy_version + random,
+    # session_id, cipher_suite, compression, extensions.
     if len(payload) < 4 or payload[0] != _HS_SERVER_HELLO:
         return None, None
     pos = 4
-    # legacy_version(2) + random(32)
     if len(payload) < pos + 34:
         return None, None
     if payload[pos + 2:pos + 34] != _HRR_RANDOM:
-        return None, None  # not a HelloRetryRequest — ignore.
+        return None, None  # not a HelloRetryRequest: don't trust it for support.
     pos += 34
-    # legacy_session_id
     sid_len = payload[pos]
     pos += 1 + sid_len
     if pos + 3 > len(payload):
         return None, None
     cipher_suite = (payload[pos] << 8) | payload[pos + 1]
-    pos += 3  # cipher_suite(2) + compression(1)
+    pos += 3  # past cipher_suite + compression
     if pos + 2 > len(payload):
         return cipher_suite, None
     ext_total = (payload[pos] << 8) | payload[pos + 1]
