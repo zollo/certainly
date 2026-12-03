@@ -301,7 +301,11 @@ def probe_host(hostname: str, port: int, timeout: float, max_workers: int) -> Pr
             outcome.negotiated_tls13_cipher = cipher.name
 
         outcome.kex_groups = groups.probe_groups(hostname, port, timeout, max_workers)
-        group_codes = [g.code for g in outcome.kex_groups.supported]
+        # Enumerate TLS 1.3 suites via a group the server supports. If group
+        # detection came back empty (e.g. the raw ClientHello was dropped), fall
+        # back to the mainstream-client groups so cipher enumeration still runs.
+        group_codes = ([g.code for g in outcome.kex_groups.supported]
+                       or groups.MODERN_CLIENT_GROUP_CODES)
         tls13_codes = groups.probe_tls13_ciphers(
             hostname, port, group_codes, timeout, max_workers)
         # Fall back to the one negotiated suite if enumeration found nothing.

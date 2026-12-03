@@ -275,7 +275,7 @@ def _certificate_component(result: HostResult, findings: list[Finding]) -> tuple
     return score, valid
 
 
-def _key_exchange_group_findings(result: HostResult, findings: list[Finding]) -> None:
+def _key_exchange_readiness_findings(result: HostResult, findings: list[Finding]) -> None:
     """Report post-quantum readiness of the TLS 1.3 key exchange.
 
     Informational only (it does not change the numeric score): hybrid/PQ key
@@ -429,7 +429,7 @@ def score_host(result: HostResult) -> None:
             ))
 
     # Post-quantum readiness of the key exchange (informational, no score impact).
-    _key_exchange_group_findings(result, findings)
+    _key_exchange_readiness_findings(result, findings)
 
     if not cert_valid:
         grade = "F"

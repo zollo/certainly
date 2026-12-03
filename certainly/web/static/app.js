@@ -336,7 +336,7 @@ function renderSummary(host) {
   // Key exchange: show the negotiated group with a PQ badge when relevant.
   // "PQ available" counts only current (non-obsolete) post-quantum groups.
   if (host.kex_groups_checked && (host.key_exchange_groups || []).length) {
-    const currentPq = host.key_exchange_groups.some((g) => g.post_quantum && !g.obsolete);
+    const currentPq = host.key_exchange_groups.some(isCurrentPq);
     const kx = document.createElement("span");
     kx.textContent = host.preferred_kex_group || "—";
     if (host.negotiated_pq_kex) kx.appendChild(pqBadge("PQ"));
@@ -361,6 +361,11 @@ function renderSummary(host) {
   return wrap;
 }
 
+// A "current" PQ group: post-quantum and not an obsolete pre-standard draft.
+function isCurrentPq(g) {
+  return g.post_quantum && !g.obsolete;
+}
+
 function pqBadge(text, soft) {
   const b = document.createElement("span");
   b.className = "pq-badge" + (soft ? " soft" : "");
@@ -373,7 +378,7 @@ function renderKexGroups(host) {
   const wrap = document.createElement("div");
   wrap.className = "kex";
 
-  const currentPq = host.key_exchange_groups.some((g) => g.post_quantum && !g.obsolete);
+  const currentPq = host.key_exchange_groups.some(isCurrentPq);
   const obsoleteOnlyPq =
     !currentPq && host.key_exchange_groups.some((g) => g.post_quantum && g.obsolete);
   const note = document.createElement("p");
