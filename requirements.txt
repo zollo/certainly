@@ -8,4 +8,10 @@ celery[redis]==5.6.3
 mcp==2.3.0
 httpx2==2.16.2
 prometheus-client==0.26.0
+# Pin the transitive opentelemetry-api: 1.46.0 deprecated opentelemetry._logs and
+# changed get_logger()'s signature, which breaks FastAPI 0.143.3's telemetry at
+# import/startup (TypeError in fastapi/telemetry/_asgi.py). Unpinned, a fresh CI
+# install resolves the broken 1.46.0. Renovate can lift this once a compatible
+# FastAPI/opentelemetry pair ships.
+opentelemetry-api==1.45.0
 zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.4/zollo_platform-0.1.4-py3-none-any.whl
