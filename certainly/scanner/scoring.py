@@ -27,7 +27,6 @@ PROTOCOL_VALUE = {
 }
 
 
-# Scope is *CA* keys only (a leaf's own P-256 key is unaffected); see ADR 0002.
 _CHROME_P256_CUTOFF = "2027-03-15"
 _CHROME_P256_REFERENCE = "https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o"
 

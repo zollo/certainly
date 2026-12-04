@@ -194,7 +194,7 @@ def fetch_chain(
                 getter = getattr(tls, "get_unverified_chain", None)
                 if getter is not None:
                     try:
-                        chain = [c.public_bytes(_DER) for c in getter()]
+                        chain = _normalize_chain(getter())
                     except Exception:  # pragma: no cover - best effort
                         chain = []
                 return leaf, chain, tls.version()
@@ -349,3 +349,19 @@ def _negotiated_cipher(hostname: str, port: int, version: ssl.TLSVersion,
 from cryptography.hazmat.primitives.serialization import Encoding as _Encoding  # noqa: E402
 
 _DER = _Encoding.DER
+
+
+def _normalize_chain(raw) -> list[bytes]:
+    """Return the peer chain as DER ``bytes``, leaf first.
+
+    ``SSLSocket.get_unverified_chain()`` yields DER ``bytes`` on current CPython
+    (the public wrapper already encodes them), but earlier builds returned
+    certificate objects exposing ``public_bytes``. Calling ``public_bytes`` on
+    the bytes form raises, which previously left the chain silently empty — so
+    accept either form.
+    """
+    out: list[bytes] = []
+    for cert in raw or []:
+        out.append(bytes(cert) if isinstance(cert, (bytes, bytearray))
+                   else cert.public_bytes(_DER))
+    return out

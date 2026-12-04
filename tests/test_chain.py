@@ -13,6 +13,32 @@ from cryptography.x509.oid import NameOID
 from certainly.models import CertificateInfo, CipherResult, HostResult, ProtocolResult
 from certainly.scanner.certificate import classify_chain, parse_certificate
 from certainly.scanner.scoring import score_host
+from certainly.scanner.tls import _normalize_chain
+
+
+# --------------------------------------------------------------------------- #
+# Peer-chain normalisation (fetch_chain helper)
+# --------------------------------------------------------------------------- #
+def test_normalize_chain_accepts_der_bytes():
+    # Current CPython's get_unverified_chain() yields DER bytes directly.
+    assert _normalize_chain([b"der-a", b"der-b"]) == [b"der-a", b"der-b"]
+
+
+def test_normalize_chain_accepts_certificate_objects():
+    # Older builds returned objects exposing public_bytes(); both must work.
+    class _FakeCert:
+        def __init__(self, der):
+            self._der = der
+
+        def public_bytes(self, _encoding):
+            return self._der
+
+    assert _normalize_chain([_FakeCert(b"x"), _FakeCert(b"y")]) == [b"x", b"y"]
+
+
+def test_normalize_chain_empty_or_none():
+    assert _normalize_chain(None) == []
+    assert _normalize_chain([]) == []
 
 
 # --------------------------------------------------------------------------- #
