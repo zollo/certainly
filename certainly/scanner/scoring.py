@@ -330,6 +330,40 @@ def _key_exchange_readiness_findings(result: HostResult, findings: list[Finding]
         ))
 
 
+def _distrust_findings(result: HostResult, findings: list[Finding]) -> bool:
+    """Append a browser root-program distrust finding; return True for a hard fail.
+
+    A certificate the program actively rejects is untrusted for most users, so it
+    is a hard trust failure (like an untrusted/self-signed cert). One still inside
+    the grace window validates today but its CA is being wound down. This is
+    assessed independently of leaf parsing, so it is reported even when no leaf
+    certificate could be retrieved.
+    """
+    d = result.ca_distrust
+    if d is None:
+        return False
+    when = d.effective_date.date()
+    if d.leaf_after_cutoff:
+        dated = (f"dates from {d.leaf_not_before.date()}" if d.leaf_not_before
+                 else "could not be dated")
+        findings.append(_severity_finding(
+            "critical", f"Distrusted by {d.browser}",
+            f"The chain is anchored to {d.ca_owner} ({d.root_name}), which the "
+            f"{d.program} no longer trusts for certificates issued after {when}. "
+            f"This certificate {dated}, so {d.browser} rejects the connection as "
+            f"untrusted — reissue from a trusted CA. See {d.reference_url}.",
+        ))
+        return True
+    findings.append(_severity_finding(
+        "medium", f"CA being removed from {d.browser}'s trust store",
+        f"The chain is anchored to {d.ca_owner} ({d.root_name}), which the "
+        f"{d.program} is distrusting: certificates issued after {when} are no longer "
+        "trusted. This one predates the cutoff and still validates for now, but any "
+        f"renewal or reissue must use a trusted CA. See {d.reference_url}.",
+    ))
+    return False
+
+
 def _grade_for_score(score: int) -> str:
     if score >= 95:
         return "A+"
@@ -369,6 +403,16 @@ def score_host(result: HostResult) -> None:
     cipher = _cipher_component(result, findings)
     certificate, cert_valid = _certificate_component(result, findings)
 
+    # Browser root-program distrust is a trust judgement independent of the
+    # certificate's own validity, so it is assessed here (always runs, even when
+    # there is no leaf cert) and an active distrust gates the grade like any other
+    # trust failure.
+    if _distrust_findings(result, findings):
+        cert_valid = False
+        # Drop the now-misleading "valid certificate" note: the cert is classically
+        # valid but the browser rejects it, which the distrust finding explains.
+        findings[:] = [f for f in findings if f.title != "Valid certificate"]
+
     numeric = round(
         WEIGHT_PROTOCOL * protocol
         + WEIGHT_KEY_EXCHANGE * key_exchange
@@ -392,6 +436,12 @@ def score_host(result: HostResult) -> None:
     # Certificate problems are a hard gate.
     if not cert_valid:
         numeric = min(numeric, 20)
+
+    # A CA on a browser's distrust path (still within the grace window) is a
+    # weakened trust anchor: cap below the top grade even if everything else is
+    # perfect. An already-distrusted cert is handled by the cert_valid gate above.
+    if result.ca_distrust is not None and not result.ca_distrust.leaf_after_cutoff:
+        numeric = min(numeric, 80)
 
     numeric = max(0, min(100, numeric))
     grade = _grade_for_score(numeric)

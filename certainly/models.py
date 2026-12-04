@@ -156,6 +156,48 @@ class CertificateInfo(BaseModel):
     )
 
 
+class DistrustedRoot(BaseModel):
+    """A CA/root the presented chain is anchored to that a browser root program
+    is removing trust from."""
+
+    ca_owner: str = Field(description="The CA owner being distrusted, e.g. 'Chunghwa Telecom'.")
+    root_name: str = Field(description="The affected root certificate's name.")
+    program: str = Field(
+        description="The root program removing trust, e.g. 'Chrome Root Store'."
+    )
+    browser: str = Field(
+        description="The browser the program belongs to, for short labels, e.g. 'Chrome'."
+    )
+    effective_date: datetime = Field(
+        description=(
+            "Certificates issued after this instant (UTC) are no longer trusted by "
+            "the program."
+        )
+    )
+    reference_url: str = Field(description="Announcement / policy reference.")
+    leaf_not_before: datetime | None = Field(
+        default=None,
+        description=(
+            "The leaf certificate's notBefore, used as a proxy for its issuance "
+            "(SCT) date when deciding whether the cutoff applies. Null when the leaf "
+            "could not be parsed (the cutoff is then applied conservatively)."
+        ),
+    )
+    leaf_after_cutoff: bool = Field(
+        description=(
+            "True if the leaf was issued after the cutoff and is therefore actively "
+            "distrusted now; False if issued on/before it (still trusted for now, but "
+            "the CA is being removed and any renewal must use a trusted CA)."
+        )
+    )
+    matched_on: str = Field(
+        description=(
+            "How the chain matched: 'root-in-chain' (the distrusted root was "
+            "presented) or 'issuer' (an intermediate issued by the root was presented)."
+        )
+    )
+
+
 class Finding(BaseModel):
     """A single observation that affects the security posture / score."""
 
@@ -189,6 +231,14 @@ class HostResult(BaseModel):
     breakdown: ScoreBreakdown | None = None
     certificate: CertificateInfo | None = None
     certificate_chain: list[CertificateInfo] = Field(default_factory=list)
+    ca_distrust: DistrustedRoot | None = Field(
+        default=None,
+        description=(
+            "Set when the presented certificate chain is anchored to a CA/root that "
+            "a browser root program (currently the Chrome Root Store) is removing "
+            "trust from; null otherwise."
+        ),
+    )
     protocols: list[ProtocolResult] = Field(default_factory=list)
     ciphers: list[CipherResult] = Field(default_factory=list)
 

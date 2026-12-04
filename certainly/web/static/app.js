@@ -358,6 +358,17 @@ function renderSummary(host) {
   }
 
   tile("HSTS", host.hsts ? pill(true, "Enabled", "") : document.createTextNode("Off"));
+
+  // Browser root-program distrust (e.g. Chrome removing a CA).
+  if (host.ca_distrust) {
+    const d = host.ca_distrust;
+    const prog = d.browser || "Browser";
+    if (d.leaf_after_cutoff) {
+      tile("Browser trust", pill(false, "", `Distrusted by ${prog}`), "bad");
+    } else {
+      tile("Browser trust", pill(false, "", `${prog} distrust pending`, true), "warn");
+    }
+  }
   return wrap;
 }
 
@@ -517,6 +528,19 @@ function renderCertificate(c, host) {
     add("Post-quantum", pill(true, "Yes (certificate algorithm)", ""));
   } else if (c.is_post_quantum === false) {
     add("Post-quantum", document.createTextNode("No (classical algorithms)"));
+  }
+
+  // --- Browser root-program distrust (chain-level) ---
+  if (host && host.ca_distrust) {
+    const d = host.ca_distrust;
+    const prog = d.browser || "Browser";
+    const cutoff = new Date(d.effective_date).toISOString().slice(0, 10);
+    const txt = d.leaf_after_cutoff
+      ? `Chains to ${d.ca_owner} (${d.root_name}); ${prog} rejects certificates `
+        + `issued after ${cutoff}, so this one is untrusted — reissue from a trusted CA.`
+      : `Chains to ${d.ca_owner} (${d.root_name}), being removed from ${prog}'s trust `
+        + `store; certificates issued after ${cutoff} are untrusted. Valid for now; renew with a trusted CA.`;
+    add("Browser trust", pill(false, "", txt, !d.leaf_after_cutoff));
   }
 
   add("SHA-256", c.sha256_fingerprint);

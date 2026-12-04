@@ -337,6 +337,8 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
   min-width: 0;
 }
 .summary-tile.good { border-color: color-mix(in srgb, var(--sev-good) 45%, transparent); }
+.summary-tile.warn { border-color: color-mix(in srgb, var(--sev-medium) 50%, transparent); }
+.summary-tile.bad { border-color: color-mix(in srgb, var(--sev-critical) 50%, transparent); }
 .summary-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .summary-value { font-size: 14px; font-weight: 600; margin-top: 2px; word-break: break-word; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
