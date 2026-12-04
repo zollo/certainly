@@ -300,7 +300,9 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .score-big .den { color: var(--muted); font-size: 14px; }
 .cache-tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
 .caret { color: var(--muted); transition: transform 0.2s ease; }
-.result-card.open .caret { transform: rotate(90deg); }
+/* Scope to the card's own header so it doesn't also rotate the carets of the
+   nested, independently-collapsible chain-certificate rows inside the body. */
+.result-card.open > .result-head .caret { transform: rotate(90deg); }
 
 .result-body { display: none; padding: 0 22px 22px; border-top: 1px solid var(--border); }
 .result-card.open .result-body { display: block; }
@@ -382,6 +384,31 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .pill.ok { background: var(--ok-soft); color: var(--ok-text); }
 .pill.bad { background: var(--bad-soft); color: var(--bad-text); }
 .pill.warn { background: var(--warn-soft); color: var(--warn-text); }
+
+/* Certificate chain: each certificate is an individually expandable row. */
+.chain { display: grid; gap: 8px; }
+.chain-cert { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.chain-cert-head {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer;
+}
+.chain-cert-head:hover { background: var(--bg-input); }
+.chain-cert-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.chain-role {
+  flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 2px 8px; border-radius: 999px;
+  background: var(--bg-input); color: var(--muted); border: 1px solid var(--border);
+}
+.chain-role.leaf { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.chain-role.root { background: var(--ok-soft); color: var(--ok-text); border-color: transparent; }
+.chain-cert-name {
+  flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chain-cert-meta { flex: none; color: var(--muted); font-size: 12.5px; font-family: var(--mono); }
+.chain-flag { flex: none; }
+.chain-cert-body { display: none; padding: 12px 14px; border-top: 1px solid var(--border); }
+.chain-cert.open .chain-cert-body { display: block; }
+.chain-cert.open .caret { transform: rotate(90deg); }
 
 /* Protocols */
 .proto-list { display: flex; flex-wrap: wrap; gap: 8px; }

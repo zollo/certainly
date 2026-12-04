@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 from ..models import CipherResult, HostResult, KeyExchangeGroup, ProtocolResult
 from . import tls
 from .caa import DEFAULT_DOH_URL, lookup_caa
-from .certificate import parse_certificate
+from .certificate import classify_chain, parse_certificate
 from .distrust import assess_distrust
 from .http_checks import check_hsts
 from .revocation import check_ocsp, fetch_issuer, select_issuer
@@ -141,6 +141,7 @@ def analyze_target(raw: str, default_port: int, timeout: float,
     if outcome.leaf_cert_der:
         try:
             result.certificate = parse_certificate(outcome.leaf_cert_der, target.hostname)
+            result.certificate.chain_role = "leaf"
         except Exception as exc:  # pragma: no cover - malformed cert
             result.error = f"certificate parse error: {exc}"
     for der in outcome.chain_der:
@@ -148,6 +149,9 @@ def analyze_target(raw: str, default_port: int, timeout: float,
             result.certificate_chain.append(parse_certificate(der, target.hostname))
         except Exception:  # pragma: no cover
             continue
+    # Label each presented certificate's position so the leaf and each CA
+    # certificate in the chain can be analysed separately.
+    classify_chain(result.certificate_chain)
 
     # Flag chains anchored to a CA a browser root program is distrusting
     # (e.g. Chrome's removal of Chunghwa Telecom / NETLOCK).
