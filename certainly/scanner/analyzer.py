@@ -14,6 +14,7 @@ from ..models import CipherResult, HostResult, KeyExchangeGroup, ProtocolResult
 from . import tls
 from .caa import DEFAULT_DOH_URL, lookup_caa
 from .certificate import parse_certificate
+from .distrust import assess_distrust
 from .http_checks import check_hsts
 from .revocation import check_ocsp, fetch_issuer, select_issuer
 from .scoring import score_host
@@ -147,6 +148,13 @@ def analyze_target(raw: str, default_port: int, timeout: float,
             result.certificate_chain.append(parse_certificate(der, target.hostname))
         except Exception:  # pragma: no cover
             continue
+
+    # Flag chains anchored to a CA a browser root program is distrusting
+    # (e.g. Chrome's removal of Chunghwa Telecom / NETLOCK).
+    if outcome.leaf_cert_der:
+        result.ca_distrust = assess_distrust(
+            outcome.leaf_cert_der, list(outcome.chain_der[1:])
+        )
 
     # Validated live OCSP revocation status (best-effort, fully verified).
     if check_revocation and result.certificate is not None and result.certificate.ocsp_urls:

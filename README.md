@@ -48,7 +48,9 @@ it yourself with `docker compose up`, or see a live instance at
 **Deep certificate detail**
 - Serial number, revocation endpoints (OCSP/CRL) and a **validated live OCSP
   status**, OCSP Must-Staple, Certificate Transparency (SCTs), and DNS CAA.
-- Per-host findings, including a post-quantum-cryptography (PQC) readiness check.
+- Per-host findings, including a post-quantum-cryptography (PQC) readiness check
+  and a **browser-distrust check** that flags chains anchored to a CA a root
+  program is removing (e.g. Chrome's removal of Chunghwa Telecom / NETLOCK).
 
 **REST API**
 - Everything the UI does goes through an unauthenticated API: submit a scan, get
@@ -249,6 +251,12 @@ obsolete protocols (SSLv3, TLS 1.0/1.1), weak or broken ciphers (RC4, 3DES,
 NULL, EXPORT), missing forward secrecy, or certificate problems. Certificate
 issues (expired, self-signed, hostname mismatch) are a hard gate that force a
 failing grade. HSTS is required to reach the top grade (A+).
+
+A chain anchored to a CA a browser root program is removing trust from is
+treated the same way: a certificate already distrusted (issued after the
+program's cutoff) is a hard trust failure (grade **F**), while one still inside
+the grace window is a warning capped at grade **A**. See
+[ADR 0001](docs/adr/0001-chrome-distrusted-ca-detection.md).
 
 The numeric score maps to a letter grade for at-a-glance reading:
 
