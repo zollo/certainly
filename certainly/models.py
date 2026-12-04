@@ -257,7 +257,8 @@ class HostResult(BaseModel):
             "Every certificate the server presented, parsed and analysed "
             "individually, ordered leaf first then intermediate(s) and the root "
             "if sent. Each entry carries its own 'chain_role' and 'is_ca' so the "
-            "leaf and each CA certificate can be inspected separately."
+            "leaf and each CA certificate can be inspected separately. The first "
+            "entry (the leaf) is the same certificate exposed as 'certificate'."
         ),
     )
     ca_distrust: DistrustedRoot | None = Field(

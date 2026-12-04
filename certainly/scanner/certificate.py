@@ -56,11 +56,7 @@ def _extract_sans(cert: x509.Certificate) -> list[str]:
 
 
 def _key_details(cert: x509.Certificate) -> tuple[str, int | None, str | None]:
-    """Return (key_type, key_bits, key_curve).
-
-    ``key_curve`` is the named elliptic curve (e.g. ``secp256r1``) for EC keys
-    and ``None`` for every other key type.
-    """
+    """Return (key_type, key_bits, key_curve); key_curve is the EC curve name or None."""
     pub = cert.public_key()
     if isinstance(pub, rsa.RSAPublicKey):
         return "RSA", pub.key_size, None
@@ -254,11 +250,7 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
 
 
 def classify_chain(chain: list[CertificateInfo]) -> None:
-    """Assign ``chain_role`` to each certificate in a presented chain, in place.
-
-    The chain is ordered leaf first. The first entry is the leaf; any later
-    self-signed certificate is the root; everything else is an intermediate.
-    """
+    """Set chain_role on a leaf-first chain: index 0 leaf, later self-signed root, else intermediate."""
     for index, cert in enumerate(chain):
         if index == 0:
             cert.chain_role = "leaf"
