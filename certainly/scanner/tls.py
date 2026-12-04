@@ -352,14 +352,8 @@ _DER = _Encoding.DER
 
 
 def _normalize_chain(raw) -> list[bytes]:
-    """Return the peer chain as DER ``bytes``, leaf first.
-
-    ``SSLSocket.get_unverified_chain()`` yields DER ``bytes`` on current CPython
-    (the public wrapper already encodes them), but earlier builds returned
-    certificate objects exposing ``public_bytes``. Calling ``public_bytes`` on
-    the bytes form raises, which previously left the chain silently empty — so
-    accept either form.
-    """
+    """Return the peer chain as DER bytes, leaf first (accepts bytes or cert objects)."""
+    # get_unverified_chain() yields DER bytes on current CPython, cert objects on older builds.
     out: list[bytes] = []
     for cert in raw or []:
         out.append(bytes(cert) if isinstance(cert, (bytes, bytearray))
