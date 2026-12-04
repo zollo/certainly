@@ -27,10 +27,7 @@ PROTOCOL_VALUE = {
 }
 
 
-# Chrome Root Program: starting 2027-03-15 00:00 UTC, Chrome stops trusting any
-# chain to a Chrome Root Store root that includes a CA certificate with an ECDSA
-# P-256 (secp256r1) key. This is about *CA* keys — a leaf's own P-256 key is not
-# affected. Announced 2026-12 via the CCADB public group.
+# Scope is *CA* keys only (a leaf's own P-256 key is unaffected); see ADR 0002.
 _CHROME_P256_CUTOFF = "2027-03-15"
 _CHROME_P256_REFERENCE = "https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o"
 

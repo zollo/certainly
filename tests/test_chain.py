@@ -93,6 +93,41 @@ def test_classify_chain_empty_is_noop():
     classify_chain([])  # must not raise
 
 
+def _named_cert_der(subject_cn, issuer_cn, *, ca):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    now = datetime.now(UTC)
+    return (
+        x509.CertificateBuilder()
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, subject_cn)]))
+        .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, issuer_cn)]))
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=90))
+        .add_extension(x509.BasicConstraints(ca=ca, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+        .public_bytes(serialization.Encoding.DER)
+    )
+
+
+def test_classify_chain_on_real_parsed_pipeline():
+    # Mirror analyzer.analyze_target's chain construction: get_unverified_chain()
+    # returns the peer chain leaf-first, so certificate_chain = [leaf, …, root].
+    # Parse real DER (not hand-built CertificateInfo) and classify, so the
+    # leaf/intermediate/root labelling and is_ca are exercised end to end.
+    leaf = _named_cert_der("leaf.example.com", "Issuing CA", ca=False)
+    intermediate = _named_cert_der("Issuing CA", "Root CA", ca=True)
+    root = _named_cert_der("Root CA", "Root CA", ca=True)  # self-signed
+
+    chain = [parse_certificate(der, "leaf.example.com")
+             for der in (leaf, intermediate, root)]
+    classify_chain(chain)
+
+    assert [c.chain_role for c in chain] == ["leaf", "intermediate", "root"]
+    assert [c.is_ca for c in chain] == [False, True, True]
+    assert chain[2].is_self_signed is True
+
+
 # --------------------------------------------------------------------------- #
 # Chrome P-256 CA-key finding + grade impact
 # --------------------------------------------------------------------------- #

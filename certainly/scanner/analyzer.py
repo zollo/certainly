@@ -149,8 +149,6 @@ def analyze_target(raw: str, default_port: int, timeout: float,
             result.certificate_chain.append(parse_certificate(der, target.hostname))
         except Exception:  # pragma: no cover
             continue
-    # Label each presented certificate's position so the leaf and each CA
-    # certificate in the chain can be analysed separately.
     classify_chain(result.certificate_chain)
 
     # Flag chains anchored to a CA a browser root program is distrusting

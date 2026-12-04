@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -129,7 +130,7 @@ class CertificateInfo(BaseModel):
         default=False,
         description="True if this is a CA certificate (basicConstraints CA:TRUE).",
     )
-    chain_role: str | None = Field(
+    chain_role: Literal["leaf", "intermediate", "root"] | None = Field(
         default=None,
         description=(
             "Position in the presented chain: 'leaf', 'intermediate', or 'root'; "
