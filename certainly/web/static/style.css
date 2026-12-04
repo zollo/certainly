@@ -126,6 +126,8 @@ a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+@media (min-width: 1200px) { .container { max-width: 1120px; } }
+@media (min-width: 1500px) { .container { max-width: 1240px; } }
 
 /* ── App chrome (shared Navi / Diglett style) ───────────────────────────── */
 .app-nav {
@@ -228,6 +230,20 @@ button { cursor: pointer; font-family: var(--sans); }
 .intro { padding: 40px 0 16px; }
 .intro h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
 .intro p { color: var(--muted); max-width: 640px; }
+
+@media (min-width: 900px) {
+  .hero {
+    display: grid;
+    /* Form column is wider than the intro so the textarea keeps a usable width. */
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 32px;
+    align-items: start;
+    margin-bottom: 24px;
+  }
+  .hero .intro { padding: 6px 0 0; }
+  .hero .intro h2 { font-size: 32px; }
+  .hero .scan-form { margin-bottom: 0; }
+}
 
 /* ── Card ───────────────────────────────────────────────────────────────── */
 .card {
@@ -384,6 +400,16 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .pill.ok { background: var(--ok-soft); color: var(--ok-text); }
 .pill.bad { background: var(--bad-soft); color: var(--bad-text); }
 .pill.warn { background: var(--warn-soft); color: var(--warn-text); }
+
+/* 1024px, not the hero's 900px: a narrower result card can't fit two pairs of
+   long monospace values (fingerprints, URLs) without cramping them. */
+@media (min-width: 1024px) {
+  .kv {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: 8px 22px;
+    align-content: start;
+  }
+}
 
 /* Certificate chain: each certificate is an individually expandable row. */
 .chain { display: grid; gap: 8px; }
