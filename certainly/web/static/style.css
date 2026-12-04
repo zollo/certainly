@@ -125,9 +125,9 @@ body {
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.container { max-width: var(--container-max, 1000px); margin: 0 auto; padding: 0 20px; }
-@media (min-width: 1200px) { :root { --container-max: 1120px; } }
-@media (min-width: 1500px) { :root { --container-max: 1240px; } }
+.container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+@media (min-width: 1200px) { .container { max-width: 1120px; } }
+@media (min-width: 1500px) { .container { max-width: 1240px; } }
 
 /* ── App chrome (shared Navi / Diglett style) ───────────────────────────── */
 .app-nav {
