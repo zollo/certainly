@@ -125,7 +125,10 @@ body {
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.container { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+.container { max-width: var(--container-max, 1000px); margin: 0 auto; padding: 0 20px; }
+/* Make fuller use of horizontal space on larger desktop viewports. */
+@media (min-width: 1200px) { :root { --container-max: 1120px; } }
+@media (min-width: 1500px) { :root { --container-max: 1240px; } }
 
 /* ── App chrome (shared Navi / Diglett style) ───────────────────────────── */
 .app-nav {
@@ -228,6 +231,21 @@ button { cursor: pointer; font-family: var(--sans); }
 .intro { padding: 40px 0 16px; }
 .intro h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
 .intro p { color: var(--muted); max-width: 640px; }
+
+/* Hero: place the intro beside the scan form on wider screens so the top of
+   the page uses its horizontal space instead of stacking into a tall column. */
+@media (min-width: 900px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: 32px;
+    align-items: start;
+    margin-bottom: 24px;
+  }
+  .hero .intro { padding: 6px 0 0; }
+  .hero .intro h2 { font-size: 32px; }
+  .hero .scan-form { margin-bottom: 0; }
+}
 
 /* ── Card ───────────────────────────────────────────────────────────────── */
 .card {
@@ -382,6 +400,17 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .pill.ok { background: var(--ok-soft); color: var(--ok-text); }
 .pill.bad { background: var(--bad-soft); color: var(--bad-text); }
 .pill.warn { background: var(--warn-soft); color: var(--warn-text); }
+
+/* Certificate key/value grid: lay the rows out as two columns of pairs on a
+   wide result card so the certificate section stops leaving the right half of
+   the card empty. Long values (fingerprints, URLs) simply wrap in their cell. */
+@media (min-width: 1024px) {
+  .kv {
+    grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+    gap: 8px 22px;
+    align-content: start;
+  }
+}
 
 /* Protocols */
 .proto-list { display: flex; flex-wrap: wrap; gap: 8px; }
