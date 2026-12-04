@@ -126,7 +126,6 @@ a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .container { max-width: var(--container-max, 1000px); margin: 0 auto; padding: 0 20px; }
-/* Make fuller use of horizontal space on larger desktop viewports. */
 @media (min-width: 1200px) { :root { --container-max: 1120px; } }
 @media (min-width: 1500px) { :root { --container-max: 1240px; } }
 
@@ -232,11 +231,10 @@ button { cursor: pointer; font-family: var(--sans); }
 .intro h2 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
 .intro p { color: var(--muted); max-width: 640px; }
 
-/* Hero: place the intro beside the scan form on wider screens so the top of
-   the page uses its horizontal space instead of stacking into a tall column. */
 @media (min-width: 900px) {
   .hero {
     display: grid;
+    /* Form column is wider than the intro so the textarea keeps a usable width. */
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: 32px;
     align-items: start;
@@ -401,9 +399,8 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .pill.bad { background: var(--bad-soft); color: var(--bad-text); }
 .pill.warn { background: var(--warn-soft); color: var(--warn-text); }
 
-/* Certificate key/value grid: lay the rows out as two columns of pairs on a
-   wide result card so the certificate section stops leaving the right half of
-   the card empty. Long values (fingerprints, URLs) simply wrap in their cell. */
+/* 1024px, not the hero's 900px: a narrower result card can't fit two pairs of
+   long monospace values (fingerprints, URLs) without cramping them. */
 @media (min-width: 1024px) {
   .kv {
     grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
