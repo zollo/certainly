@@ -250,7 +250,7 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
 
 
 def classify_chain(chain: list[CertificateInfo]) -> None:
-    """Set chain_role on a leaf-first chain: index 0 leaf, later self-signed root, else intermediate."""
+    """Set chain_role (leaf / intermediate / root) on each cert of a leaf-first chain."""
     for index, cert in enumerate(chain):
         if index == 0:
             cert.chain_role = "leaf"

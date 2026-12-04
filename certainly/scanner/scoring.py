@@ -44,11 +44,11 @@ def _is_p256(cert: CertificateInfo) -> bool:
 
 
 def _chrome_p256_ca_findings(result: HostResult, findings: list[Finding]) -> bool:
-    """Flag chain CA certs with a P-256 key (Chrome distrusts such chains from 2027-03-15); True if any."""
+    """Flag chain CA certs using a P-256 key (Chrome distrusts them from 2027-03-15)."""
     cas = [c for c in result.certificate_chain if c.is_ca and _is_p256(c)]
     if not cas:
         return False
-    # Distinct subjects for both count and names, so repeated cross-signed subjects can't read as contradictory.
+    # Distinct subjects for count and names (cross-signed repeats would otherwise contradict).
     subjects = sorted({c.subject for c in cas})
     names = "; ".join(subjects)
     noun = "certificate" if len(subjects) == 1 else "certificates"
