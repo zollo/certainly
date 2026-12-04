@@ -10,7 +10,7 @@ The result is a 0-100 numeric score plus a convenience letter grade.
 """
 from __future__ import annotations
 
-from ..models import Finding, HostResult, ScoreBreakdown
+from ..models import CertificateInfo, Finding, HostResult, ScoreBreakdown
 
 # Component weights (must sum to 1.0).
 WEIGHT_PROTOCOL = 0.30
@@ -27,8 +27,41 @@ PROTOCOL_VALUE = {
 }
 
 
+_CHROME_P256_CUTOFF = "2027-03-15"
+_CHROME_P256_REFERENCE = "https://groups.google.com/a/ccadb.org/g/public/c/E4M_IG6VT_o"
+
+
 def _severity_finding(sev: str, title: str, detail: str) -> Finding:
     return Finding(severity=sev, title=title, detail=detail)
+
+
+def _is_p256(cert: CertificateInfo) -> bool:
+    """Return True if ``cert`` carries an ECDSA P-256 (secp256r1) key."""
+    if cert.key_curve:
+        return cert.key_curve.lower() == "secp256r1"
+    # Results captured before key_curve existed only carry the key_type string.
+    return cert.key_type == "EC (secp256r1)"
+
+
+def _chrome_p256_ca_findings(result: HostResult, findings: list[Finding]) -> bool:
+    """Flag chain CA certs using a P-256 key (Chrome distrusts them from 2027-03-15)."""
+    cas = [c for c in result.certificate_chain if c.is_ca and _is_p256(c)]
+    if not cas:
+        return False
+    # Distinct subjects for count and names (cross-signed repeats would otherwise contradict).
+    subjects = sorted({c.subject for c in cas})
+    names = "; ".join(subjects)
+    noun = "certificate" if len(subjects) == 1 else "certificates"
+    findings.append(_severity_finding(
+        "medium", "CA key Chrome will distrust (ECDSA P-256)",
+        f"The presented chain includes a CA {noun} with an ECDSA P-256 "
+        f"(secp256r1) key ({names}). The Chrome Root Store stops trusting any "
+        f"chain that includes a P-256 CA key from {_CHROME_P256_CUTOFF}, so "
+        "Chrome will reject this certificate from that date even though it is "
+        "valid today. Obtain a replacement from a CA that uses a non-P-256 "
+        f"key (e.g. P-384 or RSA) before then. See {_CHROME_P256_REFERENCE}.",
+    ))
+    return True
 
 
 def _protocol_component(result: HostResult, findings: list[Finding]) -> int:
@@ -413,6 +446,11 @@ def score_host(result: HostResult) -> None:
         # valid but the browser rejects it, which the distrust finding explains.
         findings[:] = [f for f in findings if f.title != "Valid certificate"]
 
+    # A CA certificate in the chain with an ECDSA P-256 key is on Chrome's 2027
+    # distrust path: warn and (below) cap the grade. Assessed on the presented
+    # chain, independently of leaf validity.
+    p256_ca = _chrome_p256_ca_findings(result, findings)
+
     numeric = round(
         WEIGHT_PROTOCOL * protocol
         + WEIGHT_KEY_EXCHANGE * key_exchange
@@ -441,6 +479,13 @@ def score_host(result: HostResult) -> None:
     # weakened trust anchor: cap below the top grade even if everything else is
     # perfect. An already-distrusted cert is handled by the cert_valid gate above.
     if result.ca_distrust is not None and not result.ca_distrust.leaf_after_cutoff:
+        numeric = min(numeric, 80)
+
+    # A P-256 CA key in the chain is a dated, confirmed browser distrust (Chrome,
+    # 2027-03-15): the certificate validates today, so it is not a hard failure,
+    # but it is a weakened trust anchor and must not score as pristine. Capped at
+    # 80 (grade A, never A+), matching the grace-window CA-distrust treatment.
+    if p256_ca:
         numeric = min(numeric, 80)
 
     numeric = max(0, min(100, numeric))

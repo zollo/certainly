@@ -55,20 +55,29 @@ def _extract_sans(cert: x509.Certificate) -> list[str]:
         return []
 
 
-def _key_details(cert: x509.Certificate) -> tuple[str, int | None]:
-    """Return (key_type, key_bits)."""
+def _key_details(cert: x509.Certificate) -> tuple[str, int | None, str | None]:
+    """Return (key_type, key_bits, key_curve); key_curve is the EC curve name or None."""
     pub = cert.public_key()
     if isinstance(pub, rsa.RSAPublicKey):
-        return "RSA", pub.key_size
+        return "RSA", pub.key_size, None
     if isinstance(pub, ec.EllipticCurvePublicKey):
-        return f"EC ({pub.curve.name})", pub.curve.key_size
+        return f"EC ({pub.curve.name})", pub.curve.key_size, pub.curve.name
     if isinstance(pub, dsa.DSAPublicKey):
-        return "DSA", pub.key_size
+        return "DSA", pub.key_size, None
     if isinstance(pub, ed25519.Ed25519PublicKey):
-        return "Ed25519", 256
+        return "Ed25519", 256, None
     if isinstance(pub, ed448.Ed448PublicKey):
-        return "Ed448", 448
-    return type(pub).__name__, None
+        return "Ed448", 448, None
+    return type(pub).__name__, None, None
+
+
+def _is_ca(cert: x509.Certificate) -> bool:
+    """Return True if the certificate asserts basicConstraints CA:TRUE."""
+    try:
+        bc = cert.extensions.get_extension_for_oid(ExtensionOID.BASIC_CONSTRAINTS).value
+    except x509.ExtensionNotFound:
+        return False
+    return bool(bc.ca)
 
 
 def _hostname_matches(hostname: str, cert_der: bytes) -> bool:
@@ -205,7 +214,7 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
     not_after = _as_utc_after(cert)
     now = datetime.now(UTC)
 
-    key_type, key_bits = _key_details(cert)
+    key_type, key_bits, key_curve = _key_details(cert)
     sig_hash = (cert.signature_hash_algorithm.name.lower()
                 if cert.signature_hash_algorithm else "unknown")
 
@@ -225,6 +234,8 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
         signature_algorithm=cert.signature_algorithm_oid._name,  # type: ignore[attr-defined]
         key_type=key_type,
         key_bits=key_bits,
+        key_curve=key_curve,
+        is_ca=_is_ca(cert),
         sha256_fingerprint=_fingerprint(cert),
         version=cert.version.name,
         hostname_matches=_hostname_matches(hostname, cert_der),
@@ -236,6 +247,17 @@ def parse_certificate(cert_der: bytes, hostname: str) -> CertificateInfo:
         sct_count=_sct_count(cert),
         is_post_quantum=_is_post_quantum(cert),
     )
+
+
+def classify_chain(chain: list[CertificateInfo]) -> None:
+    """Set chain_role (leaf / intermediate / root) on each cert of a leaf-first chain."""
+    for index, cert in enumerate(chain):
+        if index == 0:
+            cert.chain_role = "leaf"
+        elif cert.is_self_signed:
+            cert.chain_role = "root"
+        else:
+            cert.chain_role = "intermediate"
 
 
 def _as_utc(cert: x509.Certificate) -> datetime:
