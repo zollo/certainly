@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -110,11 +111,31 @@ class CertificateInfo(BaseModel):
     signature_algorithm: str
     key_type: str
     key_bits: int | None = None
+    key_curve: str | None = Field(
+        default=None,
+        description=(
+            "Named elliptic curve for EC keys (e.g. 'secp256r1' for NIST P-256); "
+            "null for non-EC keys or when not assessed."
+        ),
+    )
     sha256_fingerprint: str
     version: str
     hostname_matches: bool
     weak_signature: bool = Field(
         default=False, description="True for MD5/SHA-1 based signatures."
+    )
+
+    # --- Role within the presented certificate chain ---
+    is_ca: bool = Field(
+        default=False,
+        description="True if this is a CA certificate (basicConstraints CA:TRUE).",
+    )
+    chain_role: Literal["leaf", "intermediate", "root"] | None = Field(
+        default=None,
+        description=(
+            "Position in the presented chain: 'leaf', 'intermediate', or 'root'; "
+            "null when the certificate is assessed outside a chain context."
+        ),
     )
 
     # --- Revocation information (from the certificate's extensions) ---
@@ -230,7 +251,16 @@ class HostResult(BaseModel):
 
     breakdown: ScoreBreakdown | None = None
     certificate: CertificateInfo | None = None
-    certificate_chain: list[CertificateInfo] = Field(default_factory=list)
+    certificate_chain: list[CertificateInfo] = Field(
+        default_factory=list,
+        description=(
+            "Every certificate the server presented, parsed and analysed "
+            "individually, ordered leaf first then intermediate(s) and the root "
+            "if sent. Each entry carries its own 'chain_role' and 'is_ca' so the "
+            "leaf and each CA certificate can be inspected separately. The first "
+            "entry (the leaf) is the same certificate exposed as 'certificate'."
+        ),
+    )
     ca_distrust: DistrustedRoot | None = Field(
         default=None,
         description=(

@@ -254,6 +254,12 @@ function renderHost(host) {
     body.appendChild(renderCertificate(host.certificate, host));
   }
 
+  // The full presented chain, with each certificate individually inspectable.
+  if (host.certificate_chain && host.certificate_chain.length) {
+    body.appendChild(sectionTitle(`Certificate chain (${host.certificate_chain.length})`));
+    body.appendChild(renderChain(host.certificate_chain));
+  }
+
   body.appendChild(sectionTitle("Protocols"));
   body.appendChild(renderProtocols(host.protocols));
 
@@ -543,6 +549,130 @@ function renderCertificate(c, host) {
     add("Browser trust", pill(false, "", txt, !d.leaf_after_cutoff));
   }
 
+  add("SHA-256", c.sha256_fingerprint);
+  return dl;
+}
+
+// --- Certificate chain (each cert individually inspectable) --------------
+function roleLabel(role) {
+  if (role === "leaf") return "Leaf";
+  if (role === "intermediate") return "Intermediate";
+  if (role === "root") return "Root";
+  return "Certificate";
+}
+
+// A CA certificate whose key is ECDSA P-256 — Chrome stops trusting chains that
+// include one from 2027-03-15. The leaf's own key is out of scope.
+function isP256CaKey(c) {
+  // Mirror the backend predicate (scoring._is_p256): prefer key_curve, and only
+  // fall back to the key_type string for legacy payloads without key_curve, so
+  // the UI pill and the server-side finding never disagree.
+  const p256 = c.key_curve
+    ? c.key_curve.toLowerCase() === "secp256r1"
+    : c.key_type === "EC (secp256r1)";
+  return !!c.is_ca && p256;
+}
+
+function renderChain(chain) {
+  const wrap = document.createElement("div");
+  wrap.className = "chain";
+  chain.forEach((c) => wrap.appendChild(renderChainCert(c)));
+  return wrap;
+}
+
+function renderChainCert(c) {
+  const item = document.createElement("div");
+  item.className = "chain-cert";
+
+  const head = document.createElement("div");
+  head.className = "chain-cert-head";
+  head.setAttribute("role", "button");
+  head.setAttribute("tabindex", "0");
+  head.setAttribute("aria-expanded", "false");
+  const toggle = () => {
+    const open = item.classList.toggle("open");
+    head.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  head.addEventListener("click", toggle);
+  head.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggle();
+    }
+  });
+
+  const role = document.createElement("span");
+  role.className = "chain-role " + (c.chain_role || "");
+  role.textContent = roleLabel(c.chain_role);
+
+  const name = document.createElement("div");
+  name.className = "chain-cert-name";
+  name.textContent = c.subject;
+
+  const meta = document.createElement("div");
+  meta.className = "chain-cert-meta";
+  meta.textContent = `${c.key_type}${c.key_bits ? " · " + c.key_bits + "-bit" : ""}`;
+
+  head.append(role, name, meta);
+
+  if (isP256CaKey(c)) {
+    const warn = document.createElement("span");
+    warn.className = "pill warn chain-flag";
+    warn.textContent = "Chrome will distrust";
+    warn.title = "ECDSA P-256 CA key — Chrome stops trusting these chains on 2027-03-15.";
+    head.appendChild(warn);
+  }
+
+  const caret = document.createElement("span");
+  caret.className = "caret";
+  caret.textContent = "▸";
+  head.appendChild(caret);
+  item.appendChild(head);
+
+  const cbody = document.createElement("div");
+  cbody.className = "chain-cert-body";
+  cbody.appendChild(renderChainCertDetail(c));
+  item.appendChild(cbody);
+  return item;
+}
+
+// Certificate-intrinsic detail only (host-level checks like CAA, live OCSP and
+// the chain-wide distrust summary stay in the main Certificate section).
+function renderChainCertDetail(c) {
+  const dl = document.createElement("dl");
+  dl.className = "kv";
+  const add = (k, v) => {
+    const dt = document.createElement("dt");
+    dt.textContent = k;
+    const dd = document.createElement("dd");
+    if (v instanceof Node) dd.appendChild(v);
+    else dd.textContent = v;
+    dl.append(dt, dd);
+  };
+
+  add("Role", roleLabel(c.chain_role));
+  add("Type", c.is_ca ? "CA certificate" : "End-entity (leaf)");
+  add("Subject", c.subject);
+  if (c.subject_alt_names && c.subject_alt_names.length) {
+    add("Alt names", c.subject_alt_names.join(", "));
+  }
+  add("Issuer", c.issuer);
+  add("Serial number", c.serial_number);
+  add("Valid", pill(!c.is_expired && !c.is_not_yet_valid, "Yes", "No"));
+  const expText = `${new Date(c.not_after).toISOString().slice(0, 10)} (${c.days_until_expiry} days)`;
+  add("Expires", c.is_expired ? pill(false, "", "Expired") : document.createTextNode(expText));
+  add("Key", `${c.key_type}${c.key_bits ? " (" + c.key_bits + " bits)" : ""}`);
+  if (isP256CaKey(c)) {
+    add("Chrome trust", pill(false, "",
+      "ECDSA P-256 CA key — untrusted by Chrome from 2027-03-15; reissue from a non-P-256 CA.",
+      true));
+  }
+  add("Signature", c.weak_signature
+    ? pill(false, "", c.signature_algorithm + " (weak)")
+    : document.createTextNode(c.signature_algorithm));
+  add("Cert. Transparency", c.sct_count > 0
+    ? pill(true, `${c.sct_count} SCT${c.sct_count === 1 ? "" : "s"} embedded`, "")
+    : document.createTextNode("No embedded SCTs"));
   add("SHA-256", c.sha256_fingerprint);
   return dl;
 }

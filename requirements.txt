@@ -8,4 +8,6 @@ celery[redis]==5.6.3
 mcp==2.3.0
 httpx2==2.16.2
 prometheus-client==0.26.0
+# Pinned: opentelemetry-api 1.46 breaks FastAPI 0.143 telemetry at startup; Renovate can lift once a compatible pair ships.
+opentelemetry-api==1.45.0
 zollo-platform[mcp] @ https://github.com/zollo/platform/releases/download/py-v0.1.4/zollo_platform-0.1.4-py3-none-any.whl
