@@ -238,6 +238,7 @@ button { cursor: pointer; font-family: var(--sans); }
     grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
     gap: 32px;
     align-items: start;
+    margin-top: 28px;
     margin-bottom: 24px;
   }
   .hero .intro { padding: 6px 0 0; }
@@ -339,8 +340,8 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .verdict-word { font-weight: 700; font-size: 15px; color: var(--edge, var(--text)); }
 .verdict-note { color: var(--muted); font-size: 13px; }
 .verdict-score { text-align: right; line-height: 1.05; white-space: nowrap; }
-.verdict-score .num { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.verdict-score .den { color: var(--muted); font-size: 13px; }
+.verdict-score .num { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.verdict-score .den { color: var(--muted); font-size: 15px; }
 .cache-tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
 .caret { color: var(--muted); transition: transform 0.2s ease; }
 /* Direct child of the card's own band: the chain-certificate rows in the body
@@ -543,7 +544,7 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
   .verdict { padding: 14px; }
   .verdict-top { gap: 12px; }
   .grade-badge { width: 50px; height: 50px; min-width: 50px; font-size: 21px; border-radius: 12px; }
-  .verdict-score .num { font-size: 24px; }
+  .verdict-score .num { font-size: 32px; }
   .result-body { padding: 4px 14px 18px; }
   .summary { grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
 }
