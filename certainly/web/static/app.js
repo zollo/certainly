@@ -747,8 +747,7 @@ function renderCiphers(ciphers) {
       const s = document.createElement("span");
       s.className = "cipher-tag" + (cls ? " " + cls : "");
       s.textContent = text;
-      // The old table exposed column headers; carry the one opaque abbreviation
-      // ("FS") to assistive tech now that the headers are gone.
+      // Expand the one opaque abbreviation ("FS"): the table's column headers are gone.
       if (label) { s.title = label; s.setAttribute("aria-label", label); }
       tags.appendChild(s);
     };

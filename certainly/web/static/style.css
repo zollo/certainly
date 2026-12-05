@@ -293,8 +293,7 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 /* ── Results ────────────────────────────────────────────────────────────── */
 .results { display: flex; flex-direction: column; gap: 18px; padding-bottom: 60px; }
 
-/* A left edge keyed to the letter grade, so a stack of results scans as a
-   column of colour-coded verdicts before you read a word. */
+/* Grade-coloured left edge: a stack of results scans as colour-coded verdicts. */
 .result-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -344,8 +343,7 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .verdict-score .den { color: var(--muted); font-size: 15px; }
 .cache-tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
 .caret { color: var(--muted); transition: transform 0.2s ease; }
-/* Direct child of the card's own band: the chain-certificate rows in the body
-   have their own independently-collapsible .caret that must not rotate here. */
+/* Direct child of the band only: chain rows carry their own caret that must not rotate. */
 .result-card.open > .verdict .caret { transform: rotate(180deg); }
 
 /* Score-component meters */
@@ -362,8 +360,6 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 
 .error-banner { color: var(--sev-high); padding: 14px 22px; border-top: 1px solid var(--border); font-size: 14px; }
 
-/* Section header: sentence case with a hairline rule — structure, not an
-   all-caps eyebrow. */
 .section-title {
   font-size: 14px; font-weight: 700; color: var(--text);
   margin: 24px 0 12px; padding-bottom: 7px;
