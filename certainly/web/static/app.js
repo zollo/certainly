@@ -732,7 +732,6 @@ function renderProtocols(protocols) {
   return wrap;
 }
 
-// A table of the long monospace cipher names overflows on phones, so use rows.
 function renderCiphers(ciphers) {
   const list = document.createElement("div");
   list.className = "cipher-list";
