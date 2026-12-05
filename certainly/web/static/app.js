@@ -165,10 +165,8 @@ function pill(ok, textOk, textBad, warn) {
   return span;
 }
 
-// Severity order, worst first, for sorting findings and summarising the verdict.
 const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4, good: 5 };
 
-// Plain-language verdict word keyed to the letter grade.
 function statusWord(grade) {
   return {
     "A+": "Excellent", "A": "Strong", "B": "Good", "C": "Fair",
@@ -176,7 +174,6 @@ function statusWord(grade) {
   }[grade] || "Graded";
 }
 
-// One-line summary of what still needs attention, shown under the hostname.
 function findingsNote(findings) {
   const actionable = (findings || []).filter(
     (f) => f.severity !== "good" && f.severity !== "info");
@@ -231,7 +228,7 @@ function renderHost(host) {
   meta.className = "result-meta";
   let metaText = host.ip_address ? host.ip_address : "";
   if (reachable) {
-    metaText += metaText ? ", " : "";
+    metaText += metaText ? " · " : "";
     metaText += `scanned in ${host.duration_seconds}s`;
   }
   meta.textContent = metaText;
@@ -329,7 +326,6 @@ function sectionTitle(text) {
   return h;
 }
 
-// Compact score-component meters shown in the always-visible verdict band.
 function renderMeters(b) {
   const wrap = document.createElement("div");
   wrap.className = "verdict-meters";
@@ -361,7 +357,6 @@ function renderMeters(b) {
   return wrap;
 }
 
-// Compact "at a glance" panel of key attributes (shown first in the body).
 function renderSummary(host) {
   const wrap = document.createElement("div");
   wrap.className = "summary";
@@ -738,9 +733,7 @@ function renderProtocols(protocols) {
   return wrap;
 }
 
-// Cipher suites as reflowing rows (the long monospace names overflow a table on
-// phones): each name sits above a line of metadata chips, two columns on wide
-// screens to use the horizontal space.
+// A table of the long monospace cipher names overflows on phones, so use rows.
 function renderCiphers(ciphers) {
   const list = document.createElement("div");
   list.className = "cipher-list";
