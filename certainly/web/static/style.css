@@ -292,13 +292,37 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 /* ── Results ────────────────────────────────────────────────────────────── */
 .results { display: flex; flex-direction: column; gap: 18px; padding-bottom: 60px; }
 
-.result-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
-.result-head { display: flex; align-items: center; gap: 18px; padding: 20px 22px; cursor: pointer; }
+/* A left edge keyed to the letter grade, so a stack of results scans as a
+   column of colour-coded verdicts before you read a word. */
+.result-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--edge, var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.result-card[data-grade="A+"] { --edge: var(--grade-aplus); }
+.result-card[data-grade="A"] { --edge: var(--grade-a); }
+.result-card[data-grade="B"] { --edge: var(--grade-b); }
+.result-card[data-grade="C"] { --edge: var(--grade-c); }
+.result-card[data-grade="D"] { --edge: var(--grade-d); }
+.result-card[data-grade="E"] { --edge: var(--grade-e); }
+.result-card[data-grade="F"] { --edge: var(--grade-f); }
+
+/* ── Verdict band (always visible: grade, identity, score, meters) ──────── */
+.verdict { padding: 18px 22px; }
+.result-card.open > .verdict { border-bottom: 1px solid var(--border); }
+.verdict[role="button"] { cursor: pointer; }
+.verdict[role="button"]:hover { background: var(--tint); }
+.verdict:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+.verdict-top { display: flex; align-items: center; gap: 16px; }
 .grade-badge {
-  width: 62px; height: 62px; min-width: 62px;
+  width: 58px; height: 58px; min-width: 58px;
   border-radius: 14px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 26px; font-weight: 800; color: #06210f;
+  font-size: 25px; font-weight: 800; color: #06210f;
 }
 .grade-A\+ { background: var(--grade-aplus); color: #eafff1; }
 .grade-A { background: var(--grade-a); }
@@ -308,37 +332,40 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .grade-E { background: var(--grade-e); color: #fff; }
 .grade-F { background: var(--grade-f); color: #fff; }
 
-.result-title { flex: 1; min-width: 0; }
-.result-title h3 { margin: 0; font-size: 18px; word-break: break-all; }
+.verdict-id { flex: 1; min-width: 0; }
+.verdict-id h3 { margin: 0; font-size: 18px; word-break: break-all; }
 .result-meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.score-big { text-align: right; }
-.score-big .num { font-size: 30px; font-weight: 800; }
-.score-big .den { color: var(--muted); font-size: 14px; }
+.verdict-line { margin-top: 5px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.verdict-word { font-weight: 700; font-size: 15px; color: var(--edge, var(--text)); }
+.verdict-note { color: var(--muted); font-size: 13px; }
+.verdict-score { text-align: right; line-height: 1.05; white-space: nowrap; }
+.verdict-score .num { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.verdict-score .den { color: var(--muted); font-size: 13px; }
 .cache-tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
 .caret { color: var(--muted); transition: transform 0.2s ease; }
-/* Scope to the card's own header so it doesn't also rotate the carets of the
-   nested, independently-collapsible chain-certificate rows inside the body. */
-.result-card.open > .result-head .caret { transform: rotate(90deg); }
+.result-card.open > .verdict .caret { transform: rotate(180deg); }
 
-.result-body { display: none; padding: 0 22px 22px; border-top: 1px solid var(--border); }
+/* Score-component meters */
+.verdict-meters { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+@media (min-width: 720px) { .verdict-meters { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.meter { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: baseline; }
+.meter-label { color: var(--muted); font-size: 12.5px; }
+.meter-val { text-align: right; font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+.meter-track { grid-column: 1 / -1; height: 6px; background: var(--bg-input); border-radius: 4px; overflow: hidden; }
+.meter-fill { display: block; height: 100%; border-radius: 4px; background: var(--bar-gradient); }
+
+.result-body { display: none; padding: 4px 22px 24px; }
 .result-card.open .result-body { display: block; }
 
 .error-banner { color: var(--sev-high); padding: 14px 22px; border-top: 1px solid var(--border); font-size: 14px; }
 
-.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 0 10px; }
-
-/* Overview: breakdown bars + at-a-glance summary side by side on wide screens. */
-.overview { display: grid; grid-template-columns: 1fr; gap: 16px 24px; align-items: start; }
-@media (min-width: 720px) {
-  .overview { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+/* Section header: sentence case with a hairline rule — structure, not an
+   all-caps eyebrow. */
+.section-title {
+  font-size: 14px; font-weight: 700; color: var(--text);
+  margin: 24px 0 12px; padding-bottom: 7px;
+  border-bottom: 1px solid var(--border);
 }
-
-/* Breakdown bars */
-.bars { display: grid; gap: 12px; align-content: start; }
-.bar-row { display: grid; grid-template-columns: 112px 1fr 38px; align-items: center; gap: 12px; font-size: 14px; }
-.bar-track { background: var(--bg-input); border-radius: 6px; height: 12px; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 6px; background: var(--bar-gradient); }
-.bar-val { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* At-a-glance summary tiles (beside the bars). */
 .summary {
@@ -446,11 +473,27 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .proto.yes-insecure { background: rgba(249,115,22,0.14); border-color: rgba(249,115,22,0.4); color: var(--sev-high); }
 .proto.no { color: var(--muted); opacity: 0.65; }
 
-/* Cipher table */
-.cipher-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.cipher-table th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 10px; border-bottom: 1px solid var(--border); }
-.cipher-table td { padding: 6px 10px; border-bottom: 1px solid var(--border); font-family: var(--mono); }
-.cipher-name { word-break: break-all; }
+/* Cipher suites — reflowing rows (a table overflows on phones). */
+.cipher-list { display: grid; gap: 8px; }
+@media (min-width: 900px) { .cipher-list { grid-template-columns: 1fr 1fr; gap: 8px 16px; } }
+.cipher-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 6px 14px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+}
+.cipher-row.weak { border-left-color: var(--sev-medium); }
+.cipher-name { font-family: var(--mono); font-size: 13px; font-weight: 600; word-break: break-all; }
+.cipher-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.cipher-tag {
+  font-size: 11px; color: var(--muted);
+  background: var(--bg-input); border-radius: 6px; padding: 2px 7px;
+  font-variant-numeric: tabular-nums;
+}
+.cipher-tag.ok { color: var(--ok-text); background: var(--ok-soft); }
+.cipher-tag.warn { color: var(--warn-text); background: var(--warn-soft); }
 
 /* Findings — responsive grid to use horizontal space well. */
 .findings {
@@ -495,10 +538,17 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .site-footer .build-info { margin-top: 8px; font-size: 12px; opacity: 0.8; font-variant-numeric: tabular-nums; }
 
 @media (max-width: 560px) {
-  .bar-row { grid-template-columns: 96px 1fr 34px; }
-  .result-head { gap: 12px; padding: 16px; }
-  .score-big .num { font-size: 24px; }
-  .summary { grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr)); }
+  .verdict { padding: 14px; }
+  .verdict-top { gap: 12px; }
+  .grade-badge { width: 50px; height: 50px; min-width: 50px; font-size: 21px; border-radius: 12px; }
+  .verdict-score .num { font-size: 24px; }
+  .result-body { padding: 4px 14px 18px; }
+  .summary { grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); }
+}
+
+/* Respect a reduced-motion preference: no spinner, no caret/hover easing. */
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
 /* ── Share banner (shown after a shared scan completes) ─────────────────── */

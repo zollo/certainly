@@ -165,42 +165,73 @@ function pill(ok, textOk, textBad, warn) {
   return span;
 }
 
+// Severity order, worst first, for sorting findings and summarising the verdict.
+const SEV_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4, good: 5 };
+
+// Plain-language verdict word keyed to the letter grade.
+function statusWord(grade) {
+  return {
+    "A+": "Excellent", "A": "Strong", "B": "Good", "C": "Fair",
+    "D": "Weak", "E": "Poor", "F": "Failing",
+  }[grade] || "Graded";
+}
+
+// One-line summary of what still needs attention, shown under the hostname.
+function findingsNote(findings) {
+  const actionable = (findings || []).filter(
+    (f) => f.severity !== "good" && f.severity !== "info");
+  if (!actionable.length) return "No issues found";
+  const counts = {};
+  actionable.forEach((f) => { counts[f.severity] = (counts[f.severity] || 0) + 1; });
+  const parts = ["critical", "high", "medium", "low"]
+    .filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`);
+  const n = actionable.length;
+  return `${n} finding${n === 1 ? "" : "s"} to review (${parts.join(", ")})`;
+}
+
 function renderHost(host) {
   const card = document.createElement("div");
   card.className = "result-card";
+  card.dataset.grade = host.grade;
+  const reachable = host.reachable;
 
-  // ---- Header ----
-  const head = document.createElement("div");
-  head.className = "result-head";
-  // Make the toggle keyboard-accessible and expose its state to assistive tech.
-  head.setAttribute("role", "button");
-  head.setAttribute("tabindex", "0");
-  head.setAttribute("aria-expanded", "false");
-  const toggle = () => {
-    const open = card.classList.toggle("open");
-    head.setAttribute("aria-expanded", open ? "true" : "false");
-  };
-  head.addEventListener("click", toggle);
-  head.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      toggle();
-    }
-  });
+  // ---- Verdict band (always visible: grade, identity, score, meters) ----
+  const band = document.createElement("div");
+  band.className = "verdict";
+  if (reachable) {
+    // Make the whole band a keyboard-operable toggle for the evidence below.
+    band.setAttribute("role", "button");
+    band.setAttribute("tabindex", "0");
+    band.setAttribute("aria-expanded", "false");
+    const toggle = () => {
+      const open = card.classList.toggle("open");
+      band.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    band.addEventListener("click", toggle);
+    band.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggle();
+      }
+    });
+  }
+
+  const top = document.createElement("div");
+  top.className = "verdict-top";
 
   const badge = document.createElement("div");
   badge.className = "grade-badge " + gradeClass(host.grade);
   badge.textContent = host.grade;
 
-  const title = document.createElement("div");
-  title.className = "result-title";
+  const idWrap = document.createElement("div");
+  idWrap.className = "verdict-id";
   const h3 = document.createElement("h3");
   h3.textContent = host.hostname + (host.port !== 443 ? ":" + host.port : "");
   const meta = document.createElement("div");
   meta.className = "result-meta";
   let metaText = host.ip_address ? host.ip_address : "";
-  if (host.reachable) {
-    metaText += metaText ? " · " : "";
+  if (reachable) {
+    metaText += metaText ? ", " : "";
     metaText += `scanned in ${host.duration_seconds}s`;
   }
   meta.textContent = metaText;
@@ -210,20 +241,38 @@ function renderHost(host) {
     tag.textContent = "cached";
     meta.appendChild(tag);
   }
-  title.append(h3, meta);
+  idWrap.append(h3, meta);
 
-  const score = document.createElement("div");
-  score.className = "score-big";
-  score.innerHTML = `<span class="num">${host.score}</span><span class="den">/100</span>`;
+  const verdict = document.createElement("div");
+  verdict.className = "verdict-line";
+  const word = document.createElement("span");
+  word.className = "verdict-word";
+  word.textContent = reachable ? statusWord(host.grade) : "Unreachable";
+  verdict.appendChild(word);
+  if (reachable) {
+    const note = document.createElement("span");
+    note.className = "verdict-note";
+    note.textContent = findingsNote(host.findings);
+    verdict.appendChild(note);
+  }
+  idWrap.appendChild(verdict);
 
-  const caret = document.createElement("span");
-  caret.className = "caret";
-  caret.textContent = "▸";
+  top.append(badge, idWrap);
 
-  head.append(badge, title, score, caret);
-  card.appendChild(head);
+  if (reachable) {
+    const score = document.createElement("div");
+    score.className = "verdict-score";
+    score.innerHTML = `<span class="num">${host.score}</span><span class="den">/100</span>`;
+    const caret = document.createElement("span");
+    caret.className = "caret";
+    caret.textContent = "▾";
+    top.append(score, caret);
+  }
+  band.appendChild(top);
+  if (reachable) band.appendChild(renderMeters(host.breakdown));
+  card.appendChild(band);
 
-  if (!host.reachable) {
+  if (!reachable) {
     const err = document.createElement("div");
     err.className = "error-banner";
     err.textContent = "⚠ " + (host.error || "Host unreachable.");
@@ -231,22 +280,18 @@ function renderHost(host) {
     return card;
   }
 
-  // ---- Body ----
+  // ---- Body (evidence, collapsible) ----
   const body = document.createElement("div");
   body.className = "result-body";
 
-  // Score breakdown and an at-a-glance summary sit side by side on wide
-  // screens so the bars don't leave the right half of the card empty.
-  body.appendChild(sectionTitle("Score breakdown"));
-  const overview = document.createElement("div");
-  overview.className = "overview";
-  overview.appendChild(renderBreakdown(host.breakdown));
-  overview.appendChild(renderSummary(host));
-  body.appendChild(overview);
+  body.appendChild(sectionTitle("At a glance"));
+  body.appendChild(renderSummary(host));
 
   if (host.findings && host.findings.length) {
+    const sorted = host.findings.slice().sort(
+      (a, b) => (SEV_ORDER[a.severity] ?? 9) - (SEV_ORDER[b.severity] ?? 9));
     body.appendChild(sectionTitle("Findings"));
-    body.appendChild(renderFindings(host.findings));
+    body.appendChild(renderFindings(sorted));
   }
 
   if (host.certificate) {
@@ -284,37 +329,39 @@ function sectionTitle(text) {
   return h;
 }
 
-function renderBreakdown(b) {
+// Compact score-component meters shown in the always-visible verdict band.
+function renderMeters(b) {
   const wrap = document.createElement("div");
-  wrap.className = "bars";
+  wrap.className = "verdict-meters";
   if (!b) return wrap;
   const rows = [
-    ["Protocol support", b.protocol_support],
+    ["Protocol", b.protocol_support],
     ["Key exchange", b.key_exchange],
-    ["Cipher strength", b.cipher_strength],
+    ["Cipher", b.cipher_strength],
     ["Certificate", b.certificate],
   ];
   rows.forEach(([label, val]) => {
-    const row = document.createElement("div");
-    row.className = "bar-row";
-    const name = document.createElement("div");
+    const m = document.createElement("div");
+    m.className = "meter";
+    const name = document.createElement("span");
+    name.className = "meter-label";
     name.textContent = label;
-    const track = document.createElement("div");
-    track.className = "bar-track";
-    const fill = document.createElement("div");
-    fill.className = "bar-fill";
+    const track = document.createElement("span");
+    track.className = "meter-track";
+    const fill = document.createElement("span");
+    fill.className = "meter-fill";
     fill.style.width = Math.max(0, Math.min(100, val)) + "%";
     track.appendChild(fill);
-    const num = document.createElement("div");
-    num.className = "bar-val";
+    const num = document.createElement("span");
+    num.className = "meter-val";
     num.textContent = val;
-    row.append(name, track, num);
-    wrap.appendChild(row);
+    m.append(name, track, num);
+    wrap.appendChild(m);
   });
   return wrap;
 }
 
-// Compact "at a glance" panel shown beside the breakdown bars.
+// Compact "at a glance" panel of key attributes (shown first in the body).
 function renderSummary(host) {
   const wrap = document.createElement("div");
   wrap.className = "summary";
@@ -691,24 +738,34 @@ function renderProtocols(protocols) {
   return wrap;
 }
 
+// Cipher suites as reflowing rows (the long monospace names overflow a table on
+// phones): each name sits above a line of metadata chips, two columns on wide
+// screens to use the horizontal space.
 function renderCiphers(ciphers) {
-  const table = document.createElement("table");
-  table.className = "cipher-table";
-  table.innerHTML =
-    "<thead><tr><th>Cipher</th><th>Protocol</th><th>Bits</th><th>FS</th><th>Strength</th></tr></thead>";
-  const tbody = document.createElement("tbody");
+  const list = document.createElement("div");
+  list.className = "cipher-list";
   ciphers.forEach((c) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML =
-      `<td class="cipher-name">${c.name}</td>` +
-      `<td>${c.protocol}</td>` +
-      `<td>${c.bits ?? "—"}</td>` +
-      `<td>${c.forward_secrecy ? "✓" : "—"}</td>` +
-      `<td>${c.strong ? "strong" : "⚠ weak"}</td>`;
-    tbody.appendChild(tr);
+    const row = document.createElement("div");
+    row.className = "cipher-row" + (c.strong ? "" : " weak");
+    const name = document.createElement("div");
+    name.className = "cipher-name";
+    name.textContent = c.name;
+    const tags = document.createElement("div");
+    tags.className = "cipher-tags";
+    const tag = (text, cls) => {
+      const s = document.createElement("span");
+      s.className = "cipher-tag" + (cls ? " " + cls : "");
+      s.textContent = text;
+      tags.appendChild(s);
+    };
+    tag(c.protocol);
+    tag(`${c.bits ?? "—"}-bit`);
+    if (c.forward_secrecy) tag("FS");
+    tag(c.strong ? "strong" : "weak", c.strong ? "ok" : "warn");
+    row.append(name, tags);
+    list.appendChild(row);
   });
-  table.appendChild(tbody);
-  return table;
+  return list;
 }
 
 // --- Shared-result view (public /s/{id} page) ---------------------------
