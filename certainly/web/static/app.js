@@ -196,7 +196,6 @@ function renderHost(host) {
   const band = document.createElement("div");
   band.className = "verdict";
   if (reachable) {
-    // Make the whole band a keyboard-operable toggle for the evidence below.
     band.setAttribute("role", "button");
     band.setAttribute("tabindex", "0");
     band.setAttribute("aria-expanded", "false");
@@ -745,15 +744,18 @@ function renderCiphers(ciphers) {
     name.textContent = c.name;
     const tags = document.createElement("div");
     tags.className = "cipher-tags";
-    const tag = (text, cls) => {
+    const tag = (text, cls, label) => {
       const s = document.createElement("span");
       s.className = "cipher-tag" + (cls ? " " + cls : "");
       s.textContent = text;
+      // The old table exposed column headers; carry the one opaque abbreviation
+      // ("FS") to assistive tech now that the headers are gone.
+      if (label) { s.title = label; s.setAttribute("aria-label", label); }
       tags.appendChild(s);
     };
     tag(c.protocol);
     tag(`${c.bits ?? "—"}-bit`);
-    if (c.forward_secrecy) tag("FS");
+    if (c.forward_secrecy) tag("FS", null, "Forward secrecy");
     tag(c.strong ? "strong" : "weak", c.strong ? "ok" : "warn");
     row.append(name, tags);
     list.appendChild(row);
