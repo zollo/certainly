@@ -343,6 +343,8 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .verdict-score .den { color: var(--muted); font-size: 13px; }
 .cache-tag { display: inline-block; font-size: 11px; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; margin-left: 8px; vertical-align: middle; }
 .caret { color: var(--muted); transition: transform 0.2s ease; }
+/* Direct child of the card's own band: the chain-certificate rows in the body
+   have their own independently-collapsible .caret that must not rotate here. */
 .result-card.open > .verdict .caret { transform: rotate(180deg); }
 
 /* Score-component meters */
