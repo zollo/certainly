@@ -62,7 +62,7 @@ class Settings(BaseSettings):
         description="Maximum number of hosts a single scan request may contain.",
     )
     scan_concurrency: int = Field(
-        default=10,
+        default=50,
         ge=1,
         le=100,
         description="How many hosts a worker analyzes in parallel per job.",
@@ -132,7 +132,7 @@ class Settings(BaseSettings):
         description="How long finished job records are retained in Redis.",
     )
     job_timeout_seconds: int = Field(
-        default=300,
+        default=900,
         ge=30,
         description=(
             "Maximum wall-clock time for a single scan job; a job over it is "

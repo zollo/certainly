@@ -275,7 +275,7 @@ file. See [`.env.example`](.env.example) for the full list. The most common:
 | `CERTAINLY_CACHE_TTL_SECONDS`        | `86400` (24h)              | How long results are cached (0 disables).    |
 | `CERTAINLY_ENABLE_SHARING`           | `true`                     | Allow saving/sharing results via public URL. |
 | `CERTAINLY_SHARE_TTL_SECONDS`        | `86400` (24h)              | How long a shared result stays available.    |
-| `CERTAINLY_SCAN_CONCURRENCY`         | `10`                       | Hosts scanned in parallel per job.           |
+| `CERTAINLY_SCAN_CONCURRENCY`         | `50`                       | Hosts scanned in parallel per job.           |
 | `CERTAINLY_PROBE_CONCURRENCY`        | `12`                       | Parallel probes per host.                    |
 | `CERTAINLY_CONNECT_TIMEOUT`          | `8`                        | Socket timeout (seconds).                    |
 | `CERTAINLY_CHECK_CAA`                | `true`                     | DNS CAA lookup (via DNS-over-HTTPS) per host.|

@@ -38,7 +38,7 @@ config:
   # Comma-separated list of allowed CORS origins ("" = same-origin only).
   corsAllowOrigins: ""
   maxTargetsPerRequest: 300
-  scanConcurrency: 10
+  scanConcurrency: 50
   probeConcurrency: 12
   connectTimeout: 8
   defaultPort: 443
@@ -49,7 +49,7 @@ config:
   enableSharing: true
   shareTtlSeconds: 86400
   jobResultTtlSeconds: 604800
-  jobTimeoutSeconds: 300
+  jobTimeoutSeconds: 900
   # Run jobs in-process instead of on a worker. Leave false in Kubernetes.
   useInlineWorker: false
   # Absolute base URL this deployment is reached at (e.g. https://certainly.zollo.net).
