@@ -37,7 +37,7 @@ config:
   port: 8000
   # Comma-separated list of allowed CORS origins ("" = same-origin only).
   corsAllowOrigins: ""
-  maxTargetsPerRequest: 50
+  maxTargetsPerRequest: 300
   scanConcurrency: 10
   probeConcurrency: 12
   connectTimeout: 8
