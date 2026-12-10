@@ -104,7 +104,8 @@ def test_modern_chrome_negotiates_tls13_pq_group():
     assert sim.protocol == "TLSv1.3"
     assert sim.forward_secrecy is True
     # Offers the hybrid group and the server prefers it → PQ key exchange.
-    assert sim.key_exchange_group == "X25519MLKEM768"
+    # (gitleaks:allow — "X25519MLKEM768" is a TLS key-exchange group name, not a secret.)
+    assert sim.key_exchange_group == "X25519MLKEM768"  # gitleaks:allow
     assert sim.warnings == []  # modern, SNI, forward-secret, strong
 
 
