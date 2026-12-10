@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from .cache import ResultCache
 from .config import Settings, get_settings
 from .models import JobResult, JobStatus
-from .scanner import analyze_targets, parse_target
+from .scanner import analyze_targets, parse_target, simulate_host
 
 _JOB_PREFIX = "certainly:job:"
 _SHARE_PREFIX = "certainly:share:"
@@ -175,6 +175,7 @@ def _share_store_for(settings: Settings) -> ShareStore:
 # Public API used by the web layer
 # --------------------------------------------------------------------------- #
 def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
+                 simulate_clients: bool = False,
                  settings: Settings | None = None) -> JobResult:
     """Mint a job for ``targets`` and enqueue (or run) it.
 
@@ -203,7 +204,7 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
     store.save(job)
 
     if settings.use_inline_worker:
-        execute_job(job.job_id, targets, bypass_cache)
+        execute_job(job.job_id, targets, bypass_cache, simulate_clients)
         refreshed = store.get(job.job_id)
         return refreshed or job
 
@@ -221,7 +222,16 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
 
     try:
         # retry=False: a dead broker should answer 503 now, not hang the request.
-        scan.apply_async((job.job_id, targets, bypass_cache), retry=False)
+        # Attach simulate_clients only when it is on, so an ordinary scan still
+        # matches the 3-argument task a worker on the previous build runs and the
+        # default path keeps working across a rolling upgrade. A simulate=true
+        # scan reaching a not-yet-upgraded worker fails and can be retried — the
+        # feature is opt-in, so that window affects nobody using it by default.
+        extra = {"simulate_clients": True} if simulate_clients else {}
+        scan.apply_async(
+            (job.job_id, targets, bypass_cache),
+            kwargs=extra or None, retry=False,
+        )
     except Exception as exc:
         job.status = JobStatus.FAILED
         job.error = "Job queue is unavailable."
@@ -238,6 +248,7 @@ def submit_scan_request(
     *,
     bypass_cache: bool = False,
     share: bool = False,
+    simulate_clients: bool = False,
     settings: Settings | None = None,
 ) -> JobResult:
     """Validate a scan request and enqueue it.
@@ -261,7 +272,8 @@ def submit_scan_request(
         raise SharingDisabledError("Public sharing is disabled on this server.")
 
     return _submit_scan(
-        cleaned, bypass_cache=bypass_cache, share=share, settings=settings
+        cleaned, bypass_cache=bypass_cache, share=share,
+        simulate_clients=simulate_clients, settings=settings,
     )
 
 
@@ -293,7 +305,8 @@ def get_job(job_id: str, settings: Settings | None = None) -> JobResult | None:
     return job
 
 
-def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
+def execute_job(job_id: str, targets: list[str], bypass_cache: bool,
+                simulate_clients: bool = False) -> None:
     """Run a scan job. This is what the Celery worker runs.
 
     It reconstructs its dependencies from configuration so it is safe to call
@@ -312,7 +325,8 @@ def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
     store.save(job)
 
     try:
-        results = _scan_with_cache(targets, bypass_cache, settings, cache)
+        results = _scan_with_cache(targets, bypass_cache, settings, cache,
+                                   simulate_clients)
         job.results = results
         job.status = JobStatus.FINISHED
     except Exception as exc:  # includes Celery's SoftTimeLimitExceeded
@@ -328,7 +342,8 @@ def execute_job(job_id: str, targets: list[str], bypass_cache: bool) -> None:
 
 
 def _scan_with_cache(targets: list[str], bypass_cache: bool,
-                     settings: Settings, cache: ResultCache):
+                     settings: Settings, cache: ResultCache,
+                     simulate_clients: bool = False):
     """Return results for ``targets``, using the cache where possible."""
     results_by_index: dict[int, object] = {}
     to_scan: list[tuple[int, str]] = []
@@ -364,4 +379,16 @@ def _scan_with_cache(targets: list[str], bypass_cache: bool,
                 cache.set(result)
             results_by_index[index] = result
 
-    return [results_by_index[i] for i in range(len(targets))]
+    final = [results_by_index[i] for i in range(len(targets))]
+
+    # Client handshake simulation is a pure function of each host's measured
+    # capabilities, so it is layered on here (after caching) rather than baked
+    # into the scan: the cache stays simulation-independent, and the result is
+    # the same whether a host was freshly scanned or served from cache.
+    if simulate_clients:
+        for result in final:
+            if result.reachable:
+                result.client_simulations = simulate_host(result)
+                result.client_sim_checked = True
+
+    return final

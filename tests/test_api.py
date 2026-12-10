@@ -131,6 +131,48 @@ def test_scan_end_to_end_inline(client):
     assert job["status"] == "finished"
     assert len(job["results"]) == 2
     assert job["results"][0]["grade"] == "A+"
+    # Client simulation is opt-in: absent by default.
+    assert job["results"][0]["client_sim_checked"] is False
+    assert job["results"][0]["client_simulations"] == []
+
+
+def test_scan_with_client_simulation(client, monkeypatch):
+    """simulate_clients=true populates per-host client simulations end to end."""
+    from certainly.models import CipherResult, KeyExchangeGroup, ProtocolResult
+
+    def fake(raws, **kwargs):
+        protos = [
+            ProtocolResult(name=n, supported=n in {"TLSv1.2", "TLSv1.3"},
+                           secure=n in {"TLSv1.2", "TLSv1.3"})
+            for n in ("SSLv3", "TLSv1.0", "TLSv1.1", "TLSv1.2", "TLSv1.3")
+        ]
+        return [
+            HostResult(
+                target=raw, hostname=raw, port=443, reachable=True, grade="A+",
+                supports_tls13=True, protocols=protos,
+                ciphers=[CipherResult(name="TLS_AES_128_GCM_SHA256",
+                                      protocol="TLSv1.3", bits=128,
+                                      forward_secrecy=True, strong=True, aead=True)],
+                key_exchange_groups=[KeyExchangeGroup(name="x25519", code=0x001D,
+                                                      kind="classical", preferred=True)],
+                kex_groups_checked=True, preferred_kex_group="x25519",
+                forward_secrecy=True,
+            )
+            for raw in raws
+        ]
+
+    monkeypatch.setattr(jobs, "analyze_targets", fake)
+    body = client.post("/api/scan",
+                       json={"targets": ["example.com"], "simulate_clients": True}).json()
+    job = client.get(f"/api/jobs/{body['job_id']}").json()
+    host = job["results"][0]
+    assert host["client_sim_checked"] is True
+    sims = {s["client_id"]: s for s in host["client_simulations"]}
+    assert len(sims) >= 10
+    # IE 6 can't speak TLS 1.2+; a modern browser negotiates TLS 1.3.
+    assert sims["ie6-xp"]["connects"] is False
+    assert sims["chrome-131-win10"]["connects"] is True
+    assert sims["chrome-131-win10"]["protocol"] == "TLSv1.3"
 
 
 def test_scan_rejects_too_many_targets(client):

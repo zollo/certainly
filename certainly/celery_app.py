@@ -48,8 +48,14 @@ def _json_logs(loglevel: int | str | None = None, **_: object) -> None:
 
 
 @celery_app.task(name="certainly.scan")
-def scan(job_id: str, targets: list[str], bypass_cache: bool) -> None:
-    """Run one scan job (see :func:`certainly.jobs.execute_job`)."""
+def scan(job_id: str, targets: list[str], bypass_cache: bool,
+         simulate_clients: bool = False) -> None:
+    """Run one scan job (see :func:`certainly.jobs.execute_job`).
+
+    ``simulate_clients`` defaults off so a worker on this build still accepts a
+    scan published without it by an API on the previous build (the default,
+    overwhelmingly common path stays compatible across a rolling upgrade).
+    """
     from .jobs import execute_job
 
-    execute_job(job_id, targets, bypass_cache)
+    execute_job(job_id, targets, bypass_cache, simulate_clients)

@@ -103,6 +103,7 @@ def create_scan(request: ScanRequest, http_request: Request) -> SubmitResponse:
             request.targets,
             bypass_cache=request.bypass_cache,
             share=request.share,
+            simulate_clients=request.simulate_clients,
             settings=settings,
         )
     except InvalidScanRequest as exc:

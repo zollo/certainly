@@ -303,6 +303,12 @@
             "title": "Share",
             "description": "Save the results and make them publicly shareable via a unique URL. Disabled by default; shared results expire after a configured TTL.",
             "default": false
+          },
+          "simulate_clients": {
+            "type": "boolean",
+            "title": "Simulate Clients",
+            "description": "Also simulate how a set of reference clients (older and modern browsers/devices, e.g. IE 6 on Windows XP, Android, Chrome, Firefox) would handshake with each server: whether they connect and, if so, the protocol and cipher they negotiate. Off by default; adds a 'client_simulations' list to each reachable host result.",
+            "default": false
           }
         },
         "type": "object",
