@@ -1,40 +1,10 @@
-"""Client handshake simulation.
+"""Client handshake simulation: how reference clients would connect to a host.
 
-Given a server's already-measured capabilities (supported protocols, the cipher
-suites enumerated for each protocol, the TLS 1.3 key-exchange groups, and the
-leaf certificate), work out how a set of reference clients — older and modern
-browsers and devices — would handshake with it: whether each one connects and,
-if so, the protocol and cipher it negotiates.
-
-This is a *pure analytical join*, not another network probe. The scanner already
-discovers exactly which cipher suites a server accepts on each protocol version
-(``scanner.tls``) and which TLS 1.3 groups it offers (``scanner.groups``), so a
-client's outcome is fully determined by intersecting its own capability profile
-with those observations. Keeping it offline makes it deterministic, trivially
-unit-testable, and free of extra connections (important when a single scan can
-cover hundreds of hosts).
-
-Fidelity notes / deliberate simplifications:
-
-* **Cipher choice.** Certainly does not probe the server's *cipher ordering*, so
-  the negotiated suite is the first one in the *client's* preference order that
-  the server accepts. A server that enforces its own order may pick a different
-  (usually comparable) suite. Connect/fail and the negotiated protocol version
-  are unaffected by this and are authoritative.
-* **Certificate auth.** The enumerated cipher list already reflects the server's
-  actual certificate (an ECDSA-only server never yields ``ECDHE-RSA-*`` suites),
-  so no separate signature-algorithm match is needed. Rare TLS 1.3-only
-  signature-scheme incompatibilities are not modelled.
-* **TLS 1.3 groups.** When the server offered TLS 1.3 but group probing returned
-  nothing (the raw ClientHello was dropped en route), a TLS 1.3-capable client is
-  assumed to find a common group rather than be reported as incompatible — the
-  universal ``x25519``/``secp256r1`` groups every mainstream client sends are
-  supported by every TLS 1.3 server, so a missing probe is a tooling gap, not a
-  real incompatibility.
-
-Client capability profiles reflect each client's *default* configuration at the
-named release (protocol range, offered cipher suites, key-exchange groups, and
-SNI support), drawn from the public TLS behaviour of those releases.
+A pure analytical join over capabilities the scanner already measured (protocols,
+per-protocol cipher suites, TLS 1.3 groups, certificate) — no extra network, so
+it is deterministic and offline-testable. Profiles reflect each client's default
+TLS config at the named release. Design and the fidelity caveats (cipher-ordering
+approximation, signature-algorithm and TLS 1.3 group handling) are in ADR 0003.
 """
 from __future__ import annotations
 
