@@ -227,10 +227,10 @@ def _submit_scan(targets: list[str], bypass_cache: bool, share: bool = False,
         # default path keeps working across a rolling upgrade. A simulate=true
         # scan reaching a not-yet-upgraded worker fails and can be retried — the
         # feature is opt-in, so that window affects nobody using it by default.
-        extra = {"simulate_clients": True} if simulate_clients else {}
         scan.apply_async(
             (job.job_id, targets, bypass_cache),
-            kwargs=extra or None, retry=False,
+            kwargs={"simulate_clients": True} if simulate_clients else None,
+            retry=False,
         )
     except Exception as exc:
         job.status = JobStatus.FAILED

@@ -90,10 +90,14 @@ class ClientProfile:
 
 
 def _modern(client_id: str, name: str, platform: str, *, pq: bool = False,
-            tls13: bool = True, min_tls12_only: bool = True) -> ClientProfile:
-    """A current browser/device profile (TLS 1.2[/1.3], ECDHE AEAD, SNI)."""
+            tls13: bool = True, include_legacy: bool = False) -> ClientProfile:
+    """A current browser/device profile (TLS 1.2[/1.3], ECDHE AEAD, SNI).
+
+    ``include_legacy`` also offers TLS 1.0/1.1 (true for the 2018-2020 browsers
+    that still had them enabled before Chrome 84 / Firefox 74 removed them).
+    """
     protos = {"TLSv1.2"}
-    if not min_tls12_only:
+    if include_legacy:
         protos |= {"TLSv1.0", "TLSv1.1"}
     if tls13:
         protos.add("TLSv1.3")
@@ -130,8 +134,8 @@ CLIENT_PROFILES: list[ClientProfile] = [
         protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
         ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
     ),
-    _modern("chrome-70-win10", "Chrome 70", "Windows 10", min_tls12_only=False),
-    _modern("chrome-80-win10", "Chrome 80", "Windows 10", min_tls12_only=False),
+    _modern("chrome-70-win10", "Chrome 70", "Windows 10", include_legacy=True),
+    _modern("chrome-80-win10", "Chrome 80", "Windows 10", include_legacy=True),
     _modern("chrome-131-win10", "Chrome 131", "Windows 10", pq=True),
     # --- Firefox (NSS; RFC TLS 1.3 from Firefox 63) ---
     ClientProfile(
@@ -139,13 +143,13 @@ CLIENT_PROFILES: list[ClientProfile] = [
         protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
         ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
     ),
-    _modern("firefox-73-win10", "Firefox 73", "Windows 10", min_tls12_only=False),
+    _modern("firefox-73-win10", "Firefox 73", "Windows 10", include_legacy=True),
     _modern("firefox-135-win10", "Firefox 135", "Windows 10", pq=True),
 ]
 
 
 @dataclass
-class _Observed:
+class _HostObservation:
     """The server capabilities a simulation reads, extracted once per host."""
 
     protocols: set[str]
@@ -155,13 +159,13 @@ class _Observed:
     preferred_group: str | None
 
 
-def _observe(host: HostResult) -> _Observed:
+def _observe(host: HostResult) -> _HostObservation:
     by_proto: dict[str, list[str]] = {}
     lookup: dict[tuple[str, str], object] = {}
     for c in host.ciphers:
         by_proto.setdefault(c.protocol, []).append(c.name)
         lookup[(c.protocol, c.name)] = c
-    return _Observed(
+    return _HostObservation(
         protocols={p.name for p in host.protocols if p.supported},
         ciphers_by_protocol=by_proto,
         cipher_lookup=lookup,
@@ -170,7 +174,7 @@ def _observe(host: HostResult) -> _Observed:
     )
 
 
-def _choose_group(profile: ClientProfile, obs: _Observed) -> str | None:
+def _choose_group(profile: ClientProfile, obs: _HostObservation) -> str | None:
     """Pick the TLS 1.3 group the server negotiates for ``profile``.
 
     Prefer the group the server is known to prefer for a modern client when the
@@ -185,7 +189,7 @@ def _choose_group(profile: ClientProfile, obs: _Observed) -> str | None:
 
 
 def _simulate_tls13(profile: ClientProfile,
-                    obs: _Observed) -> tuple[str, str | None] | str:
+                    obs: _HostObservation) -> tuple[str, str | None] | str:
     """Negotiate a TLS 1.3 handshake.
 
     Return ``(cipher, group)`` on success, or a reason string when the client
@@ -212,7 +216,7 @@ def _simulate_tls13(profile: ClientProfile,
 
 
 def simulate_client(host: HostResult, profile: ClientProfile,
-                    obs: _Observed | None = None) -> ClientSimulation:
+                    obs: _HostObservation | None = None) -> ClientSimulation:
     """Work out how one client would handshake with ``host``."""
     obs = obs or _observe(host)
     sim = ClientSimulation(
@@ -263,7 +267,7 @@ def simulate_client(host: HostResult, profile: ClientProfile,
     return sim
 
 
-def _add_warnings(sim: ClientSimulation, obs: _Observed) -> None:
+def _add_warnings(sim: ClientSimulation, obs: _HostObservation) -> None:
     """Attach compatibility caveats to a successful handshake."""
     if sim.protocol in _OBSOLETE_PROTOCOLS:
         sim.warnings.append(
