@@ -51,13 +51,15 @@ capabilities intersected with those observations — no second probe is required
     3DES/RC4, no AES/ECDHE/AEAD); IE 11 / Windows 7 (TLS ≤ 1.2, ECDHE/RSA with
     CBC only — Win7 Schannel offers no RSA AES-GCM and no TLS 1.3); Chrome 69 /
     Windows 7 (TLS ≤ 1.2); Chrome 70, 80 and 131 / Windows 10 (131 offers the
-    `X25519MLKEM768` post-quantum hybrid group by default); Firefox 62 /
-    Windows 7 (TLS ≤ 1.2) and Firefox 73 and 135 / Windows 10 (135 offers the PQ
-    hybrid); Safari 12 / iOS 12 (TLS ≤ 1.2) and Safari 17 (TLS 1.3, classical
-    groups).
+    `X25519MLKEM768` post-quantum hybrid group by default); Microsoft Edge 131 /
+    Windows 11 (Chromium/BoringSSL, same TLS stack as Chrome, PQ hybrid by
+    default); Firefox 62 / Windows 7 (TLS ≤ 1.2) and Firefox 73 and 135 /
+    Windows 10 (135 offers the PQ hybrid); Safari 12 / iOS 12 (TLS ≤ 1.2) and
+    Safari 15 (iOS 15), 16 (iOS 16) and 17 (iOS 17) (TLS 1.3, classical groups).
   - **Mobile:** Android 4.4 KitKat (SSL 3.0 / TLS 1.0 by default, RC4/3DES),
     7.0 Nougat (TLS ≤ 1.2), 8.1 Oreo and 9.0 Pie (TLS ≤ 1.2, ECDHE AEAD, no
-    TLS 1.3 — it arrived in Android 10).
+    TLS 1.3 — it arrived in Android 10), and 11 and 14 (TLS 1.3, classical
+    groups).
   - **Toolkits:** Java 8 (TLS ≤ 1.2, no x25519), Java 11 and 17 (TLS 1.3);
     OpenSSL 1.0.2 (TLS ≤ 1.2, no x25519), 1.1.1 and 3.x (TLS 1.3). These send a
     broader cipher list than a browser (DHE and plain-RSA key exchange) for
