@@ -73,6 +73,51 @@ _IE6_CIPHERS: tuple[str, ...] = (
     "EXP-RC4-MD5",
     "EXP-DES-CBC-SHA",
 )
+# General-purpose TLS toolkits (OpenSSL, Java/JSSE): a broad list that, unlike a
+# browser's, also carries DHE and plain-RSA key exchange for reaching legacy
+# servers, plus CBC and a 3DES last resort.
+_BROAD_CIPHERS: tuple[str, ...] = (
+    *_MODERN_CIPHERS,
+    "DHE-RSA-AES128-GCM-SHA256",
+    "DHE-RSA-AES256-GCM-SHA384",
+    "DHE-RSA-CHACHA20-POLY1305",
+    "ECDHE-RSA-AES128-SHA256",
+    "ECDHE-RSA-AES256-SHA384",
+    "ECDHE-RSA-AES128-SHA",
+    "ECDHE-RSA-AES256-SHA",
+    "DHE-RSA-AES128-SHA256",
+    "DHE-RSA-AES256-SHA256",
+    "AES128-GCM-SHA256",
+    "AES256-GCM-SHA384",
+    "AES128-SHA",
+    "AES256-SHA",
+    "DES-CBC3-SHA",
+)
+# IE 11 / Windows 7 Schannel: ECDHE/RSA key exchange with CBC only — no AEAD for
+# RSA certificates (Win7 offers AES-GCM only with ECDSA), no ChaCha20, no TLS 1.3.
+_WIN7_SCHANNEL_CIPHERS: tuple[str, ...] = (
+    "ECDHE-RSA-AES256-SHA384",
+    "ECDHE-RSA-AES128-SHA256",
+    "ECDHE-RSA-AES256-SHA",
+    "ECDHE-RSA-AES128-SHA",
+    "AES256-SHA256",
+    "AES128-SHA256",
+    "AES256-SHA",
+    "AES128-SHA",
+    "DES-CBC3-SHA",
+    "RC4-SHA",
+)
+# Android 4.4 (KitKat): SSL 3.0 / TLS 1.0 enabled by default (TLS 1.1/1.2 present
+# but off by default in HttpsURLConnection), RC4 and 3DES still in the default list.
+_ANDROID_KITKAT_CIPHERS: tuple[str, ...] = (
+    "ECDHE-RSA-AES128-SHA",
+    "ECDHE-RSA-AES256-SHA",
+    "AES128-SHA",
+    "AES256-SHA",
+    "DES-CBC3-SHA",
+    "RC4-SHA",
+    "RC4-MD5",
+)
 
 
 @dataclass(frozen=True)
@@ -145,6 +190,66 @@ CLIENT_PROFILES: list[ClientProfile] = [
     ),
     _modern("firefox-73-win10", "Firefox 73", "Windows 10", include_legacy=True),
     _modern("firefox-135-win10", "Firefox 135", "Windows 10", pq=True),
+    # --- Safari / Apple (Secure Transport; TLS 1.3 from Safari 12.1 / iOS 12.2) ---
+    ClientProfile(
+        client_id="safari-12-ios12", name="Safari 12", platform="iOS 12 / macOS 10.14",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
+        ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
+    ),
+    _modern("safari-17", "Safari 17", "iOS 17 / macOS 14"),
+    # --- IE 11 (Windows 7 Schannel; no TLS 1.3, no RSA AES-GCM) ---
+    ClientProfile(
+        client_id="ie11-win7", name="Internet Explorer 11", platform="Windows 7",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
+        ciphers=_WIN7_SCHANNEL_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
+    ),
+    # --- Android (older defaults) ---
+    ClientProfile(
+        client_id="android-4.4", name="Android 4.4", platform="Android (KitKat)",
+        protocols=frozenset({"SSLv3", "TLSv1.0"}),
+        ciphers=_ANDROID_KITKAT_CIPHERS, sni=True,
+    ),
+    ClientProfile(
+        client_id="android-7.0", name="Android 7.0", platform="Android (Nougat)",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
+        ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
+    ),
+    # --- Java / JSSE (TLS 1.3 from Java 11; Java 8's default tops out at TLS 1.2) ---
+    ClientProfile(
+        client_id="java-8", name="Java 8", platform="OpenJDK 8u202",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
+        ciphers=_BROAD_CIPHERS, sni=True, groups=("secp256r1", "secp384r1"),
+    ),
+    ClientProfile(
+        client_id="java-11", name="Java 11", platform="OpenJDK 11",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2", "TLSv1.3"}),
+        ciphers=_BROAD_CIPHERS, sni=True, tls13_ciphers=_TLS13_CIPHERS,
+        groups=_CLASSIC_GROUPS,
+    ),
+    ClientProfile(
+        client_id="java-17", name="Java 17", platform="OpenJDK 17",
+        protocols=frozenset({"TLSv1.2", "TLSv1.3"}),
+        ciphers=_BROAD_CIPHERS, sni=True, tls13_ciphers=_TLS13_CIPHERS,
+        groups=_CLASSIC_GROUPS,
+    ),
+    # --- OpenSSL toolkit (TLS 1.3 from 1.1.1; x25519 from 1.1.0) ---
+    ClientProfile(
+        client_id="openssl-1.0.2", name="OpenSSL 1.0.2", platform="toolkit",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
+        ciphers=_BROAD_CIPHERS, sni=True, groups=("secp256r1", "secp384r1"),
+    ),
+    ClientProfile(
+        client_id="openssl-1.1.1", name="OpenSSL 1.1.1", platform="toolkit",
+        protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2", "TLSv1.3"}),
+        ciphers=_BROAD_CIPHERS, sni=True, tls13_ciphers=_TLS13_CIPHERS,
+        groups=_CLASSIC_GROUPS,
+    ),
+    ClientProfile(
+        client_id="openssl-3", name="OpenSSL 3.x", platform="toolkit",
+        protocols=frozenset({"TLSv1.2", "TLSv1.3"}),
+        ciphers=_BROAD_CIPHERS, sni=True, tls13_ciphers=_TLS13_CIPHERS,
+        groups=_CLASSIC_GROUPS,
+    ),
 ]
 
 

@@ -205,6 +205,55 @@ def test_tls13_disjoint_cipher_does_not_fabricate_a_connection():
     assert sim.incompatible_reason == "No shared TLS 1.3 cipher suite"
 
 
+# --------------------------------------------------------------------------- #
+# Additional client tiers (toolkits, Apple, Win7 Schannel, old Android)
+# --------------------------------------------------------------------------- #
+def test_ie11_win7_cannot_reach_a_gcm_only_server():
+    # IE 11 on Windows 7 has no TLS 1.3 and no RSA AES-GCM; a server offering only
+    # ECDHE-RSA-GCM (TLS 1.2) + TLS 1.3 shares TLS 1.2 but no cipher.
+    sim = simulate_client(_modern_server(), _profile("ie11-win7"))
+    assert sim.connects is False
+    assert sim.incompatible_reason == "No cipher suite in common"
+
+
+def test_safari17_negotiates_tls13_classic_group_not_pq():
+    sim = simulate_client(_modern_server(), _profile("safari-17"))
+    assert sim.connects is True
+    assert sim.protocol == "TLSv1.3"
+    # Safari 17 does not send the PQ hybrid, so it lands on a classical group.
+    assert sim.key_exchange_group == "x25519"
+    assert sim.forward_secrecy is True
+
+
+def test_java17_negotiates_tls13_on_modern_server():
+    sim = simulate_client(_modern_server(), _profile("java-17"))
+    assert sim.connects is True
+    assert sim.protocol == "TLSv1.3"
+    assert sim.forward_secrecy is True
+
+
+def test_openssl_102_tops_out_at_tls12():
+    sim = simulate_client(_modern_server(), _profile("openssl-1.0.2"))
+    assert sim.connects is True
+    assert sim.protocol == "TLSv1.2"
+    assert sim.cipher.startswith("ECDHE-RSA-")
+    assert sim.forward_secrecy is True
+
+
+def test_android_kitkat_cannot_reach_a_modern_server():
+    # Android 4.4 enables only SSL 3.0 / TLS 1.0 by default.
+    sim = simulate_client(_modern_server(), _profile("android-4.4"))
+    assert sim.connects is False
+    assert sim.incompatible_reason == "No protocol version in common"
+
+
+def test_android_kitkat_connects_to_legacy_server():
+    sim = simulate_client(_legacy_server(), _profile("android-4.4"))
+    assert sim.connects is True
+    assert sim.protocol == "TLSv1.0"
+    assert sim.sni is True  # unlike IE 6, KitKat sends SNI
+
+
 def test_tls13_server_groups_without_a_match_falls_back_to_tls12():
     # Server offers TLS 1.3 only with an exotic group the client never sends,
     # plus TLS 1.2 ECDHE. The client should fall back to TLS 1.2.

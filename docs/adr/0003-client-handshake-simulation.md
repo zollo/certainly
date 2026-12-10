@@ -45,14 +45,23 @@ capabilities intersected with those observations — no second probe is required
   It answers a different question (compatibility) from the posture score, and
   a well-configured modern server *should* turn legacy clients away.
 
-- **Reference clients (initial set).** The ten clients requested for this
-  feature, spanning the capability spectrum: IE 6 / Windows XP SP3 (SSL 3.0 /
-  TLS 1.0, no SNI, RSA + 3DES/RC4, no AES/ECDHE/AEAD); Android 8.1 and 9.0
-  (TLS ≤ 1.2, ECDHE AEAD, no TLS 1.3); Chrome 69 / Windows 7 (TLS ≤ 1.2);
-  Chrome 70, 80 and 131 / Windows 10 (131 offers the `X25519MLKEM768`
-  post-quantum hybrid group by default); Firefox 62 / Windows 7 (TLS ≤ 1.2) and
-  Firefox 73 and 135 / Windows 10 (135 offers the PQ hybrid). Each profile
-  reflects the client's *default* configuration at that release.
+- **Reference clients.** The clients span the capability spectrum, each profile
+  reflecting the client's *default* configuration at that release:
+  - **Browsers:** IE 6 / Windows XP SP3 (SSL 3.0 / TLS 1.0, no SNI, RSA +
+    3DES/RC4, no AES/ECDHE/AEAD); IE 11 / Windows 7 (TLS ≤ 1.2, ECDHE/RSA with
+    CBC only — Win7 Schannel offers no RSA AES-GCM and no TLS 1.3); Chrome 69 /
+    Windows 7 (TLS ≤ 1.2); Chrome 70, 80 and 131 / Windows 10 (131 offers the
+    `X25519MLKEM768` post-quantum hybrid group by default); Firefox 62 /
+    Windows 7 (TLS ≤ 1.2) and Firefox 73 and 135 / Windows 10 (135 offers the PQ
+    hybrid); Safari 12 / iOS 12 (TLS ≤ 1.2) and Safari 17 (TLS 1.3, classical
+    groups).
+  - **Mobile:** Android 4.4 KitKat (SSL 3.0 / TLS 1.0 by default, RC4/3DES),
+    7.0 Nougat (TLS ≤ 1.2), 8.1 Oreo and 9.0 Pie (TLS ≤ 1.2, ECDHE AEAD, no
+    TLS 1.3 — it arrived in Android 10).
+  - **Toolkits:** Java 8 (TLS ≤ 1.2, no x25519), Java 11 and 17 (TLS 1.3);
+    OpenSSL 1.0.2 (TLS ≤ 1.2, no x25519), 1.1.1 and 3.x (TLS 1.3). These send a
+    broader cipher list than a browser (DHE and plain-RSA key exchange) for
+    reaching legacy servers.
 
 - **Surface everywhere.** Each reachable host result carries `client_sim_checked`
   and a `client_simulations` list (REST + MCP `get_job`, shared results). The UI
@@ -78,5 +87,3 @@ capabilities intersected with those observations — no second probe is required
   SNI-dependent.
 - **Adding or trimming clients is data-only** — a new `ClientProfile` entry in
   `CLIENT_PROFILES`; the engine, API, MCP and UI are generic over the list.
-  Candidate additions for a fuller picture (Safari/iOS, Java 8/11/17, OpenSSL
-  1.0.2/1.1.1/3.x, Android 4.4/7, IE 11 / Windows 7) slot in the same way.
