@@ -1,0 +1,5 @@
+# gitleaks false positives (fingerprint = commit:file:rule:line).
+# The generic-api-key rule matches the TLS key-exchange group name
+# "X25519MLKEM768" in a test assertion (the variable name contains "key" and the
+# literal has high entropy). It is a public protocol constant, not a secret.
+4a1ea86ae3e0bbfbc8e5811fcad1c1e97b508e94:tests/test_client_sim.py:generic-api-key:107

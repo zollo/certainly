@@ -494,6 +494,40 @@ input[type=checkbox] { accent-color: var(--primary); width: 16px; height: 16px; 
 .cipher-tag.ok { color: var(--ok-text); background: var(--ok-soft); }
 .cipher-tag.warn { color: var(--warn-text); background: var(--warn-soft); }
 
+/* Client handshake simulation. */
+.clients-note { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+.client-list {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+  align-items: start;
+}
+.client-row {
+  padding: 10px 12px; border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+}
+.client-row.ok { border-left-color: var(--sev-good); }
+.client-row.warn { border-left-color: var(--sev-medium); }
+.client-row.bad { border-left-color: var(--bad-text); }
+.client-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 6px 12px; flex-wrap: wrap;
+}
+.client-id { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.client-name { font-weight: 600; font-size: 14px; }
+.client-platform { color: var(--muted); font-size: 12px; }
+.client-verdict { font-family: var(--mono); }
+.client-detail {
+  margin-top: 5px; color: var(--muted);
+  font-size: 12.5px; font-family: var(--mono); word-break: break-all;
+}
+.client-warns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.client-warn-tag {
+  font-size: 11px; color: var(--warn-text); background: var(--warn-soft);
+  border-radius: 6px; padding: 2px 7px;
+}
+
 /* Findings — responsive grid to use horizontal space well. */
 .findings {
   display: grid;

@@ -77,6 +77,7 @@ async function startScan() {
         targets,
         bypass_cache: el("bypass-cache").checked,
         share,
+        simulate_clients: el("simulate-clients").checked,
       }),
     });
     submit = await res.json();
@@ -314,8 +315,96 @@ function renderHost(host) {
     body.appendChild(renderCiphers(host.ciphers));
   }
 
+  if (host.client_sim_checked && host.client_simulations && host.client_simulations.length) {
+    const sims = host.client_simulations;
+    const ok = sims.filter((s) => s.connects).length;
+    body.appendChild(sectionTitle(
+      `Client handshake simulation (${ok}/${sims.length} connect)`));
+    body.appendChild(renderClientSims(sims));
+  }
+
   card.appendChild(body);
   return card;
+}
+
+// --- Client handshake simulation ----------------------------------------
+function protoLabel(proto) {
+  return {
+    "SSLv3": "SSL 3.0", "TLSv1.0": "TLS 1.0", "TLSv1.1": "TLS 1.1",
+    "TLSv1.2": "TLS 1.2", "TLSv1.3": "TLS 1.3",
+  }[proto] || proto || "—";
+}
+
+function renderClientSims(sims) {
+  const wrap = document.createElement("div");
+  wrap.className = "clients";
+
+  const note = document.createElement("p");
+  note.className = "clients-note";
+  note.textContent =
+    "How reference clients would handshake with this server, derived from its " +
+    "measured protocols, cipher suites and key-exchange groups. The negotiated " +
+    "cipher uses each client's preference order (the server's own ordering is not probed).";
+  wrap.appendChild(note);
+
+  const list = document.createElement("div");
+  list.className = "client-list";
+  sims.forEach((s) => list.appendChild(renderClientSim(s)));
+  wrap.appendChild(list);
+  return wrap;
+}
+
+function renderClientSim(s) {
+  const row = document.createElement("div");
+  const warned = s.connects && s.warnings && s.warnings.length;
+  row.className = "client-row " + (s.connects ? (warned ? "warn" : "ok") : "bad");
+
+  const head = document.createElement("div");
+  head.className = "client-head";
+
+  const id = document.createElement("div");
+  id.className = "client-id";
+  const nm = document.createElement("span");
+  nm.className = "client-name";
+  nm.textContent = s.name;
+  const plat = document.createElement("span");
+  plat.className = "client-platform";
+  plat.textContent = s.platform;
+  id.append(nm, plat);
+
+  const verdict = document.createElement("span");
+  verdict.className = "client-verdict pill " + (s.connects ? (warned ? "warn" : "ok") : "bad");
+  verdict.textContent = s.connects
+    ? `${protoLabel(s.protocol)}`
+    : "No connection";
+  head.append(id, verdict);
+  row.appendChild(head);
+
+  const detail = document.createElement("div");
+  detail.className = "client-detail";
+  if (s.connects) {
+    const bits = [];
+    if (s.cipher) bits.push(s.cipher);
+    if (s.key_exchange_group) bits.push(s.key_exchange_group);
+    bits.push(s.forward_secrecy ? "forward secrecy" : "no forward secrecy");
+    detail.textContent = bits.join(" · ");
+  } else {
+    detail.textContent = s.incompatible_reason || "Incompatible with this server.";
+  }
+  row.appendChild(detail);
+
+  if (warned) {
+    const warns = document.createElement("div");
+    warns.className = "client-warns";
+    s.warnings.forEach((w) => {
+      const t = document.createElement("span");
+      t.className = "client-warn-tag";
+      t.textContent = w;
+      warns.appendChild(t);
+    });
+    row.appendChild(warns);
+  }
+  return row;
 }
 
 function sectionTitle(text) {

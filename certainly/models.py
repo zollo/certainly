@@ -37,6 +37,16 @@ class ScanRequest(BaseModel):
             "Disabled by default; shared results expire after a configured TTL."
         ),
     )
+    simulate_clients: bool = Field(
+        default=False,
+        description=(
+            "Also simulate how a set of reference clients (older and modern "
+            "browsers/devices, e.g. IE 6 on Windows XP, Android, Chrome, Firefox) "
+            "would handshake with each server: whether they connect and, if so, "
+            "the protocol and cipher they negotiate. Off by default; adds a "
+            "'client_simulations' list to each reachable host result."
+        ),
+    )
 
 
 class SubmitResponse(BaseModel):
@@ -219,6 +229,59 @@ class DistrustedRoot(BaseModel):
     )
 
 
+class ClientSimulation(BaseModel):
+    """How one reference client would handshake with the scanned server.
+
+    Derived analytically from the capabilities already observed for the host
+    (supported protocols, the cipher suites enumerated per protocol, the TLS 1.3
+    key-exchange groups, and the leaf certificate) — no extra connection is made.
+    The negotiated cipher is chosen by the client's own preference order among the
+    suites the server accepts, because the server's cipher ordering is not probed;
+    treat the exact suite as indicative, while connect/fail and the negotiated
+    protocol are authoritative.
+    """
+
+    client_id: str = Field(description="Stable identifier, e.g. 'ie6-xp' or 'chrome-131-win10'.")
+    name: str = Field(description="Client name and version, e.g. 'Chrome 131'.")
+    platform: str = Field(description="Operating system / platform, e.g. 'Windows 10'.")
+    connects: bool = Field(description="True if the client could complete a handshake.")
+    protocol: str | None = Field(
+        default=None,
+        description="Protocol version negotiated (e.g. 'TLSv1.2'); null when it cannot connect.",
+    )
+    cipher: str | None = Field(
+        default=None,
+        description="Cipher suite the client would negotiate; null when it cannot connect.",
+    )
+    forward_secrecy: bool = Field(
+        default=False, description="True if the negotiated cipher provides forward secrecy."
+    )
+    key_exchange_group: str | None = Field(
+        default=None,
+        description="TLS 1.3 key-exchange group negotiated, when the handshake is TLS 1.3.",
+    )
+    sni: bool = Field(
+        description=(
+            "True if the client sends Server Name Indication. A client without SNI "
+            "may receive the default certificate on a name-based virtual host."
+        )
+    )
+    warnings: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Compatibility caveats for a successful handshake "
+            "(weak protocol/cipher, no SNI)."
+        ),
+    )
+    incompatible_reason: str | None = Field(
+        default=None,
+        description=(
+            "Why the client cannot connect (e.g. 'No protocol version in "
+            "common'); null when it connects."
+        ),
+    )
+
+
 class Finding(BaseModel):
     """A single observation that affects the security posture / score."""
 
@@ -292,6 +355,20 @@ class HostResult(BaseModel):
     preferred_kex_group: str | None = Field(
         default=None,
         description="Name of the key-exchange group the server prefers for a modern client.",
+    )
+
+    # --- Client handshake simulation (opt-in; see ScanRequest.simulate_clients) ---
+    client_sim_checked: bool = Field(
+        default=False,
+        description="True if reference-client handshake simulation was run for this host.",
+    )
+    client_simulations: list[ClientSimulation] = Field(
+        default_factory=list,
+        description=(
+            "How reference clients (older and modern browsers/devices) would "
+            "handshake with this server. Populated only when the scan opted into "
+            "client simulation; empty otherwise."
+        ),
     )
 
     forward_secrecy: bool = False

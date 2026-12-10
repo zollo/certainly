@@ -30,7 +30,18 @@ def test_scan_is_published_to_celery(queued, monkeypatch):
     job = jobs.submit_scan_request(["example.com"], settings=_settings())
 
     assert job.status == JobStatus.QUEUED
-    assert queued == [((job.job_id, ["example.com"], False), {"retry": False})]
+    # Default scan: no extra kwarg, so an old 3-argument worker still accepts it.
+    assert queued == [((job.job_id, ["example.com"], False), {"kwargs": None, "retry": False})]
+
+
+def test_simulate_clients_published_as_task_kwarg(queued, monkeypatch):
+    monkeypatch.setattr(jobs, "get_redis", lambda settings: object())
+    job = jobs.submit_scan_request(
+        ["example.com"], simulate_clients=True, settings=_settings())
+    assert queued == [(
+        (job.job_id, ["example.com"], False),
+        {"kwargs": {"simulate_clients": True}, "retry": False},
+    )]
 
 
 def test_no_redis_is_queue_unavailable(queued):
@@ -54,7 +65,8 @@ def test_task_runs_execute_job(monkeypatch):
     calls = []
     monkeypatch.setattr(jobs, "execute_job", lambda *args: calls.append(args))
     celery_app.scan.run("abc", ["example.com"], True)
-    assert calls == [("abc", ["example.com"], True)]
+    # execute_job also receives simulate_clients (defaults off).
+    assert calls == [("abc", ["example.com"], True, False)]
 
 
 def test_timed_out_job_is_marked_failed(monkeypatch):
