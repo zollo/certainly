@@ -315,7 +315,7 @@ function renderHost(host) {
     body.appendChild(renderCiphers(host.ciphers));
   }
 
-  if (host.client_simulations && host.client_simulations.length) {
+  if (host.client_sim_checked && host.client_simulations && host.client_simulations.length) {
     const sims = host.client_simulations;
     const ok = sims.filter((s) => s.connects).length;
     body.appendChild(sectionTitle(
