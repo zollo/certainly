@@ -254,6 +254,66 @@ def test_android_kitkat_connects_to_legacy_server():
     assert sim.sni is True  # unlike IE 6, KitKat sends SNI
 
 
+def test_edge_131_negotiates_tls13_pq_group_like_chrome():
+    # Edge is Chromium/BoringSSL and offers the PQ hybrid by default, same as
+    # Chrome 131, so it lands on the server-preferred X25519MLKEM768.
+    sim = simulate_client(_modern_server(), _profile("edge-131-win11"))
+    assert sim.connects is True
+    assert sim.protocol == "TLSv1.3"
+    assert sim.forward_secrecy is True
+    assert sim.key_exchange_group == "X25519MLKEM768"  # gitleaks:allow
+    assert sim.warnings == []
+
+
+def test_safari_15_and_16_negotiate_tls13_classic_group_not_pq():
+    # Modern Apple clients (Safari 15/16) send classical groups only, so they
+    # land on x25519 rather than the PQ hybrid.
+    for client_id in ("safari-15", "safari-16"):
+        sim = simulate_client(_modern_server(), _profile(client_id))
+        assert sim.connects is True, client_id
+        assert sim.protocol == "TLSv1.3", client_id
+        assert sim.key_exchange_group == "x25519", client_id
+        assert sim.forward_secrecy is True, client_id
+
+
+def test_modern_android_negotiates_tls13_on_modern_server():
+    # Android 11 and 14 have TLS 1.3 (classical groups) and connect to a modern
+    # server, unlike the TLS 1.2-only Android 8.1/9.0.
+    for client_id in ("android-11", "android-14"):
+        sim = simulate_client(_modern_server(), _profile(client_id))
+        assert sim.connects is True, client_id
+        assert sim.protocol == "TLSv1.3", client_id
+        assert sim.key_exchange_group == "x25519", client_id
+        assert sim.forward_secrecy is True, client_id
+
+
+def test_modern_android_cannot_reach_a_tls10_only_server():
+    # TLS 1.3-era Android dropped TLS 1.0/1.1 from its default, so a TLS 1.0-only
+    # server is unreachable.
+    sim = simulate_client(_legacy_server(), _profile("android-14"))
+    assert sim.connects is False
+    assert sim.incompatible_reason == "No protocol version in common"
+
+
+def test_modern_android_keeps_broader_tls12_ciphers_than_a_browser():
+    # The Android platform stack keeps ECDHE-CBC / RSA-kx TLS 1.2 fallbacks for
+    # compatibility, so it connects to a CBC-only TLS 1.2 server that a browser
+    # (ECDHE-AEAD only) cannot reach.
+    host = HostResult(
+        target="cbc", hostname="cbc", port=443, reachable=True,
+        protocols=_protocols({"TLSv1.2"}),
+        ciphers=[_cipher("ECDHE-RSA-AES128-SHA", "TLSv1.2", bits=128, fs=True,
+                         strong=True, aead=False)],
+    )
+    android = simulate_client(host, _profile("android-14"))
+    assert android.connects is True
+    assert android.protocol == "TLSv1.2"
+    assert android.cipher == "ECDHE-RSA-AES128-SHA"
+    browser = simulate_client(host, _profile("chrome-80-win10"))
+    assert browser.connects is False
+    assert browser.incompatible_reason == "No cipher suite in common"
+
+
 def test_tls13_server_groups_without_a_match_falls_back_to_tls12():
     # Server offers TLS 1.3 only with an exotic group the client never sends,
     # plus TLS 1.2 ECDHE. The client should fall back to TLS 1.2.

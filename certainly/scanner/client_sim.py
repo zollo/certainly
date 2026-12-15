@@ -107,6 +107,21 @@ _WIN7_SCHANNEL_CIPHERS: tuple[str, ...] = (
     "DES-CBC3-SHA",
     "RC4-SHA",
 )
+# Modern Android platform (Conscrypt, Android 10+): a broader TLS 1.2 list than a
+# browser's — ECDHE CBC and plain-RSA key-exchange fallbacks the platform keeps for
+# compatibility — but no 3DES or RC4 (dropped from the Conscrypt default). TLS 1.3
+# suites are offered separately via tls13_ciphers.
+_ANDROID_MODERN_CIPHERS: tuple[str, ...] = (
+    *_MODERN_CIPHERS,
+    "ECDHE-ECDSA-AES128-SHA",
+    "ECDHE-RSA-AES128-SHA",
+    "ECDHE-ECDSA-AES256-SHA",
+    "ECDHE-RSA-AES256-SHA",
+    "AES128-GCM-SHA256",
+    "AES256-GCM-SHA384",
+    "AES128-SHA",
+    "AES256-SHA",
+)
 # Android 4.4 (KitKat): SSL 3.0 / TLS 1.0 enabled by default (TLS 1.1/1.2 present
 # but off by default in HttpsURLConnection), RC4 and 3DES still in the default list.
 _ANDROID_KITKAT_CIPHERS: tuple[str, ...] = (
@@ -173,6 +188,21 @@ CLIENT_PROFILES: list[ClientProfile] = [
         protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
         ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
     ),
+    # TLS 1.3 arrived in Android 10; 11 and 14 default to TLS 1.2/1.3 (older
+    # versions are filtered out of the platform default) with classical groups —
+    # no post-quantum hybrid by default — and the broader platform cipher list.
+    ClientProfile(
+        client_id="android-11", name="Android 11", platform="Android (R)",
+        protocols=frozenset({"TLSv1.2", "TLSv1.3"}),
+        ciphers=_ANDROID_MODERN_CIPHERS, sni=True,
+        tls13_ciphers=_TLS13_CIPHERS, groups=_CLASSIC_GROUPS,
+    ),
+    ClientProfile(
+        client_id="android-14", name="Android 14", platform="Android (U)",
+        protocols=frozenset({"TLSv1.2", "TLSv1.3"}),
+        ciphers=_ANDROID_MODERN_CIPHERS, sni=True,
+        tls13_ciphers=_TLS13_CIPHERS, groups=_CLASSIC_GROUPS,
+    ),
     # --- Chrome (bundled BoringSSL; RFC TLS 1.3 from Chrome 70) ---
     ClientProfile(
         client_id="chrome-69-win7", name="Chrome 69", platform="Windows 7",
@@ -182,6 +212,8 @@ CLIENT_PROFILES: list[ClientProfile] = [
     _modern("chrome-70-win10", "Chrome 70", "Windows 10", include_legacy=True),
     _modern("chrome-80-win10", "Chrome 80", "Windows 10", include_legacy=True),
     _modern("chrome-131-win10", "Chrome 131", "Windows 10", pq=True),
+    # --- Edge (Chromium/BoringSSL; same TLS stack as Chrome, PQ hybrid by default) ---
+    _modern("edge-131-win11", "Microsoft Edge 131", "Windows 11", pq=True),
     # --- Firefox (NSS; RFC TLS 1.3 from Firefox 63) ---
     ClientProfile(
         client_id="firefox-62-win7", name="Firefox 62", platform="Windows 7",
@@ -196,6 +228,8 @@ CLIENT_PROFILES: list[ClientProfile] = [
         protocols=frozenset({"TLSv1.0", "TLSv1.1", "TLSv1.2"}),
         ciphers=_LEGACY2018_CIPHERS, sni=True, groups=_CLASSIC_GROUPS,
     ),
+    _modern("safari-15", "Safari 15", "iOS 15 / macOS 12"),
+    _modern("safari-16", "Safari 16", "iOS 16 / macOS 13"),
     _modern("safari-17", "Safari 17", "iOS 17 / macOS 14"),
     # --- IE 11 (Windows 7 Schannel; no TLS 1.3, no RSA AES-GCM) ---
     ClientProfile(
