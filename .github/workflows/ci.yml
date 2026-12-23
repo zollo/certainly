@@ -32,26 +32,32 @@ jobs:
 
   # The release builds amd64 + arm64; catch an arm64-only break before a release exists.
   image:
-    name: Image (multi-arch build)
-    needs: [backend]
+    name: Image (${{ matrix.arch }} build)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}  # native: no QEMU
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Build (no push)
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           push: false
-          cache-from: type=gha,scope=image
-          cache-to: type=gha,mode=max,scope=image
+          # "image" is the cache the release build on main writes.
+          cache-from: |
+            type=gha,scope=image
+            type=gha,scope=image-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=image-${{ matrix.arch }}
 
   smoke:
     name: Smoke
-    needs: [backend]
     uses: zollo/platform/.github/workflows/compose-smoke.yml@main
     with:
       health-url: http://localhost:8000/api/health
